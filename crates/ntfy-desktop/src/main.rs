@@ -34,11 +34,6 @@ pub const APP_NAME: &str = "ntfy desktop";
 pub const PANEL: (f32, f32) = (380.0, 560.0);
 
 fn main() {
-    // The updater asks a new version for this line before it trusts it.
-    if std::env::args().nth(1).as_deref() == Some("--version") {
-        println!("ntfy-desktop {} (stable)", env!("CARGO_PKG_VERSION"));
-        return;
-    }
     updates::apply_if_asked();
     let headless = rune::is_headless();
     rune::set_app_id(APP_ID);

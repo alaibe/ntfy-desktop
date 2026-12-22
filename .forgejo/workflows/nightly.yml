@@ -73,7 +73,7 @@ jobs:
           rustup install --no-self-update
           cargo --version
 
-      # Here too: CI is Linux, and nothing checks that it passed on the commit this tags.
+      # Here too: CI never runs on a Mac, and nothing checks that it passed on the commit this tags.
       - name: Tests
         run: cargo test --workspace --locked
 

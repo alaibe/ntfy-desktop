@@ -81,18 +81,16 @@ The app lands in `dist/`, signed ad hoc. `scripts/package-macos.sh` makes what a
 DMG and its update zip. It needs `rustup target add aarch64-apple-darwin x86_64-apple-darwin`.
 
 `scripts/package-linux.sh` makes every Linux file, for both processors, on x86_64 Linux with cmake; it downloads its
-other tools. On Windows, `rune bundle --icon assets/icon.ico --format win-zip,win-setup` after a release build makes the
-installer.
+other tools. On Windows, `scripts/package-windows.sh` makes the installer and the zip.
 
 ### Updates
 
-The app looks at the newest GitHub release a minute after launch and then every day. It downloads a new version
-in the background and installs it when you choose "Restart to update" in the tray menu or Settings. An update must be
-signed with the key whose public half is `crates/ntfy-desktop/update-key.pub`, and on macOS by the same Apple team. A
-deb or rpm opens the new package's download instead, and the Arch package, the `.tar.gz` and a copy unpacked from the
-Windows zip don't update. While that
-file is empty, and in debug builds, the app never checks; `NTFY_DESKTOP_UPDATE_FEED` and `NTFY_DESKTOP_UPDATE_KEY` point
-a debug build at a test feed.
+The app looks at the newest GitHub release a minute after launch and then every day. It downloads a new version in the
+background and installs it when you choose "Restart to update" in the tray menu or Settings. An update must be signed
+with the key whose public half is `crates/ntfy-desktop/update-key.pub`, and on macOS by the same Apple team. A deb or
+rpm opens the new package's download instead, and the Arch package and the `.tar.gz` don't update. While that file is
+empty, and in debug builds, the app never checks; `NTFY_DESKTOP_UPDATE_FEED` and `NTFY_DESKTOP_UPDATE_KEY` point a debug
+build at a test feed.
 
 ### Releases
 

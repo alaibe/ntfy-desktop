@@ -22,8 +22,6 @@ use rune_update::store::FileUpdateStore;
 use rune_update::transport::UreqTransport;
 use rune_update::trust::{MacTeamPolicy, SignatureMode, TrustPolicy};
 #[cfg(windows)]
-use rune_update::win_install::ProductSpec;
-#[cfg(windows)]
 use rune_update::windows::{WindowsOptions, WindowsPlatform};
 
 use crate::state::Ui;
@@ -133,14 +131,20 @@ fn quit_requester(handle: AppHandle<Ui>) -> QuitRequester {
 /// The updater runs the new version this way to put it in place of the old one, and Windows' setup and uninstaller are
 /// the app too. Neither returns.
 pub fn apply_if_asked() {
+    // The updater asks a new version for this line before it trusts it.
+    if std::env::args().nth(1).as_deref() == Some("--version") {
+        let config = base_config();
+        println!(
+            "{} {} ({})",
+            config.app_slug,
+            config.current_version,
+            config.build_channel.as_str()
+        );
+        std::process::exit(0);
+    }
     let host = ApplyHostConfig::new(|| Some(crate::data_dir()));
     #[cfg(target_os = "linux")]
     let host = host.with_linux(|| linux_config(&base_config()));
-    #[cfg(windows)]
-    let host = host.with_windows(|| rune_update::windows::supervisor::SupervisorConfig {
-        product: Some(product()),
-        ..Default::default()
-    });
     run_if_asked_with(host);
 }
 
@@ -182,23 +186,10 @@ fn platform(config: &UpdaterConfig, feed: &str, store: PathBuf) -> Option<Arc<dy
     Some(Arc::new(platform))
 }
 
-/// What setup installs; it takes the name, version and link scheme from `rune bundle`.
-#[cfg(windows)]
-fn product() -> ProductSpec {
-    ProductSpec::new(APP_NAME, APP_ID, "ntfy-desktop.exe", env!("CARGO_PKG_VERSION"))
-        .with_app_artifact(SLUG, ARTIFACT)
-        .with_scheme("ntfy")
-        .with_publisher("Anthony Laibe")
-        .with_homepage("https://ntfy-desktop.laibe.cc")
-}
-
 #[cfg(windows)]
 fn platform(config: &UpdaterConfig, feed: &str, store: PathBuf) -> Option<Arc<dyn Platform>> {
     let exe = std::env::current_exe().ok()?;
-    let options = WindowsOptions {
-        product: Some(product()),
-        ..WindowsOptions::default()
-    };
-    let platform = WindowsPlatform::with_engine(&exe, engine(config, feed, store), None, options)?;
+    let engine = engine(config, feed, store);
+    let platform = WindowsPlatform::with_engine(&exe, engine, None, WindowsOptions::default())?;
     Some(platform)
 }

@@ -4,4 +4,5 @@ bin = "ntfy-desktop"
 name = "ntfy desktop"
 id = "cc.laibe.ntfy-desktop"
 schemes = ["ntfy"]
+publisher = "Anthony Laibe"
 out_dir = "dist"

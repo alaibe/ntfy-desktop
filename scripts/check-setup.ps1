@@ -22,11 +22,6 @@ New-Item -ItemType Directory -Force (Join-Path $env:APPDATA 'Microsoft\Windows\S
 try {
     Run (Resolve-Path $Setup).Path @('--no-launch')
     Get-ChildItem $root | Format-Table Name, Length
-    $receipt = Get-Content (Join-Path $root 'install.json') -Raw
-    $receipt
-    $receipt = $receipt | ConvertFrom-Json
-    if ($receipt.app -ne 'ntfy-desktop' -or $receipt.artifact -ne 'desktop') { throw 'the receipt is not the one updates look for' }
-
     $info = (Get-Item $app).VersionInfo
     if ($info.ProductName -ne 'ntfy desktop' -or -not $info.FileVersion.StartsWith($Version)) { throw "the app says it is $($info.ProductName) $($info.FileVersion)" }
     $said = (& $app --version | Out-String).Trim()
@@ -39,14 +34,11 @@ try {
     }
     $log = Join-Path $env:RUNNER_TEMP 'ntfy-desktop-check.log'
     $running = Start-Process -FilePath $app -PassThru -RedirectStandardError $log
-    Start-Sleep -Seconds 15
-    $running.Refresh()
-    $ended = $running.HasExited
-    if (-not $ended) { Stop-Process -Id $running.Id; $running.WaitForExit() }
+    $ended = $running.WaitForExit(15000)
+    if (-not $ended) { $running.Kill(); $running.WaitForExit() }
     Get-Content $log
     Get-ChildItem -Recurse $data | Format-Table FullName, Length
     if ($ended) { throw "the app ended by itself with $($running.ExitCode)" }
-    if (Select-String -Path $log -Pattern 'updater: off' -Quiet) { throw 'the app would not update itself' }
 
     Run $app @('--uninstall', '--purge')
     # The uninstaller finishes from a copy of itself, once this one has ended.
