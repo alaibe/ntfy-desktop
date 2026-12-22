@@ -26,7 +26,7 @@ $said = (& $app --version | Out-String).Trim()
 if ($said -ne "ntfy-desktop $Version (stable)") { throw "--version says '$said'" }
 
 # Its own folder and not NTFY_DESKTOP_DATA's, which turns updates off. Stats and error reports are off here.
-$data = Join-Path $env:LOCALAPPDATA 'cc.laibe.ntfy-desktop'
+$data = Join-Path $env:APPDATA 'cc.laibe.ntfy-desktop'
 if (Test-Path $data) { throw "$data is there already" }
 New-Item -ItemType Directory $data | Out-Null
 foreach ($name in 'usage.json', 'error-reports.json') {
