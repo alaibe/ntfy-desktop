@@ -3,9 +3,17 @@
 A menu-bar client for ntfy: one small panel, no main window. Rust, drawn with Rune (`github.com/anomalyco/rune`), which
 is young: read its source at the revision `Cargo.toml` pins rather than its README.
 
-`crates/ntfy-core` holds the protocol, connections, history and settings, with no UI. In `crates/ntfy-desktop`,
-`state.rs` holds the UI's state and every action, `view.rs` draws it, `services.rs` reaches disk, network, credentials
-and notifications, `tray.rs` is the menu-bar item and `updates.rs` the updater.
+`crates/ntfy-core` holds the protocol, connections, history and settings, with no UI. `crates/ntfy-desktop/src` is the
+app, and everything the user does goes one way round it:
+
+- `commands.rs`: the `Command` enum, one entry per thing the user can do. Buttons, keys and the tray menu send one to
+  `Ui::run`, which calls the state. A new action starts here.
+- `state/`: the `Ui` struct and what changes it, one module per subject. Events from the network, timers and
+  notifications call it directly.
+- `views/`: one module per page, drawn from the state. `components/`: the pieces they share, which never change the
+  state themselves.
+- `theme.rs`: colours, type and fonts. `services.rs`: disk, network, credentials and the panel's window. `tray.rs`: the
+  menu-bar item. `updates.rs`: the updater.
 
 ## Checks
 
@@ -21,8 +29,8 @@ and notifications, `tray.rs` is the menu-bar item and `updates.rs` the updater.
   ```
 
 - CI is Linux and never opens the app, so the macOS code is linted and tested only on this Mac.
-- Look at a UI change: `cargo run -p ntfy-desktop -- --snap <file>.png --scene <scene>` draws one of `state.rs`'s
-  `SCENES` without a window. A new page gets a scene, which the tests then draw too.
+- Look at a UI change: `cargo run -p ntfy-desktop -- --snap <file>.png --scene <scene>` draws one of the
+  `SCENES` in `state/demo.rs` without a window. A new page gets a scene, which the tests then draw too.
 - Run the app with `NTFY_DESKTOP_DATA=<folder>`, so it never touches the real profile. macOS shows notifications only
   from an app bundle: see the README's Package section.
 - The nightly releases main once `update-key.pub` holds a key, so every commit on main passes these.
@@ -40,9 +48,9 @@ and notifications, `tray.rs` is the menu-bar item and `updates.rs` the updater.
 
 ## Design
 
-- It follows the laibe design system as of 2026-12-01 (`git.laibe.cc/anthony/design`) with the `phosphor` accent, cut
-  down to one panel. Before a UI change, read its `principles.md` and the component pages it touches.
-- `crates/ntfy-desktop/src/laibe.rs` copies the values of the system's `tokens/tokens.css`: change a value there first.
+- It follows the design system in `../design` as of 2026-12-01 with the `phosphor` accent, cut down to one panel.
+  Before a UI change, read its `principles.md` and the component pages it touches.
+- `theme.rs` copies the values of the system's `tokens/tokens.css`: change a value there first.
 - JetBrains Mono for the interface, Inter for messages. Icons are Lucide (`icons.rs`).
 - The tray icons are `assets/tray/*.svg`. After changing `assets/ntfy-desktop.svg` or `-flat.svg`, run
   `assets/generate.sh`.

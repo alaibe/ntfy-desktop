@@ -36,8 +36,7 @@ NTFY_DESKTOP_DATA=/tmp/ntfy-dev cargo run -p ntfy-desktop    # the app, on a pro
 cargo run -p ntfy-desktop -- --snap feed.png --scene feed    # one scene, drawn without a window
 ```
 
-`AGENTS.md` lists the checks CI runs and how the code is laid out. The repository lives on
-[git.laibe.cc](https://git.laibe.cc/anthony/ntfy-desktop); GitHub has a mirror of it, and the releases.
+`AGENTS.md` lists the checks CI runs and how the code is laid out.
 
 ### Package
 
@@ -70,7 +69,7 @@ Neither releases anything until the update key exists:
 
 1. `rune-update-sign keygen --out <file>` (from Rune's `rune-update`, feature `manifest-sign`) makes it. Keep a copy of
    the file: without it, installed apps can't be updated.
-2. The file's content becomes this repository's `UPDATE_SIGNING_KEY` secret on git.laibe.cc.
+2. The file's content becomes this repository's `UPDATE_SIGNING_KEY` Actions secret.
 3. The public half, in base64, goes in `crates/ntfy-desktop/update-key.pub`. The next nightly makes the first release.
 
 ## License
