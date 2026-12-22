@@ -57,7 +57,11 @@ impl Ui {
             Command::OpenPanel => self.open_panel(None),
             Command::TogglePanel(token) => self.toggle_panel(token.as_deref()),
             Command::Back => self.back(tx),
-            Command::Quit => tx.quit(),
+            Command::Quit => {
+                // `on_quit` runs only when the panel is open.
+                self.save_now();
+                tx.quit();
+            }
 
             Command::ShowFeed(topic) => self.show_feed(topic),
             Command::ShowOlder => self.shown += FEED_PAGE,

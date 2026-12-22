@@ -80,12 +80,14 @@ zip and `latest.json` on GitHub, then moves the Homebrew cask. Run by hand, `rel
 
 Before the first release, set `WEBSITE` in `usage.rs` to the app's Umami website, and `ENDPOINT` and `KEY` in
 `error_reports.rs` to its GlitchTip project: while they are empty, builds send neither and Settings hides both switches.
-Nothing is released at all until the update key exists:
+Nothing is released at all until the update key exists, so make it last:
 
-1. `rune-update-sign keygen --out <file>` (from Rune's `rune-update`, feature `manifest-sign`) makes it. Keep a copy of
+1. GitHub receives every push and tag from the main repository's push mirror, and the `RELEASES_TOKEN` Actions secret can
+   write to `alaibe/ntfy-desktop`: the release waits for its tag there.
+2. `rune-update-sign keygen --out <file>` (from Rune's `rune-update`, feature `manifest-sign`) makes it. Keep a copy of
    the file: without it, installed apps can't be updated.
-2. The file's content becomes this repository's `UPDATE_SIGNING_KEY` Actions secret.
-3. The public half, in base64, goes in `crates/ntfy-desktop/update-key.pub`. The next nightly makes the first release.
+3. The file's content becomes this repository's `UPDATE_SIGNING_KEY` Actions secret.
+4. The public half, in base64, goes in `crates/ntfy-desktop/update-key.pub`. The next nightly makes the first release.
 
 ## License
 

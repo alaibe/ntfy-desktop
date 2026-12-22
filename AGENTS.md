@@ -42,7 +42,8 @@ app, and everything the user does goes one way round it:
   updates, and stats.laibe.cc and errors.laibe.cc until the user turns those off.
 - Usage statistics name a page and nothing in it; error reports hold a panic's place and never its message. A change to
   what either sends also changes the README's Privacy section.
-- `usage-vectors.json` is a byte-for-byte copy of Kestrel's, Grenier's and Statim's: change it in all four together.
+- `usage-vectors.json` is a byte-for-byte copy of the file Kestrel, Grenier and Statim share: replace it when theirs
+  changes, never edit it here.
 - Passwords and tokens go to the system's credential store, never into the settings file or a log.
 - Every Rune crate in `Cargo.toml` shares one `rev`; the README's `cargo install` line names the same one.
 - `crates/ntfy-desktop/update-key.pub` is what installed apps trust: once a release has shipped, never change it.
