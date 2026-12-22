@@ -37,7 +37,7 @@ app, and everything the user does goes one way round it:
   `SCENES` in `state/demo.rs` without a window. A new page gets a scene, which the tests then draw too.
 - Run the app with `NTFY_DESKTOP_DATA=<folder>`, so it never touches the real profile. macOS shows notifications only
   from an app bundle: see the README's Package section.
-- The nightly releases main once `update-key.pub` holds a key, so every commit on main passes these.
+- The nightly ships main every morning, so every commit on main passes these.
 
 ## Rules
 
@@ -50,15 +50,15 @@ app, and everything the user does goes one way round it:
   changes, never edit it here.
 - Passwords and tokens go to the system's credential store, never into the settings file or a log.
 - Every Rune crate in `Cargo.toml` shares one `rev`; the README's `cargo install` line names the same one.
-- `crates/ntfy-desktop/update-key.pub` is what installed apps trust: once a release has shipped, never change it.
+- `crates/ntfy-desktop/update-key.pub` is what installed apps trust: never change it.
 - The build number is the commit count, and the updater refuses a lower one: never rewrite main's history.
 - Delete obsolete code outright, with no compatibility layer.
 - A comment is one short line that says why, or there is none.
 
 ## Design
 
-- It follows the design system in `../design` as of 2026-12-01 with the `phosphor` accent, cut down to one panel.
-  Before a UI change, read its `principles.md` and the component pages it touches.
+- It follows the laibe design system as of 2026-12-01 (`git.laibe.cc/anthony/design`) with the `phosphor` accent, cut
+  down to one panel. Before a UI change, read its `principles.md` and the component pages it touches.
 - `theme.rs` copies the values of the system's `tokens/tokens.css`: change a value there first.
 - JetBrains Mono for the interface, Inter for messages. Icons are Lucide (`icons.rs`).
 - `packaging/nfpm.yaml` describes the deb, rpm and Arch package. Rune loads its libraries when it starts, so their
