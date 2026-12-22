@@ -14,9 +14,18 @@ to the servers you add. Free and open source, written in Rust with [Rune](https:
 
 ## Install
 
-There is no release yet. The first will be for macOS 13 or later, on Apple silicon and Intel; until then,
-[build it](#package). The app also runs on Linux, where only a container has tested it, and compiles for Windows, where
-nobody has run it.
+On macOS 13 or later, Apple silicon or Intel:
+
+```bash
+brew install --cask alaibe/tap/ntfy-desktop
+```
+
+Or [download the disk image](https://ntfy-desktop.laibe.cc/download). The app is signed but not notarized yet, so macOS
+refuses to open it the first time: go to System Settings › Privacy & Security and click Open Anyway. The
+[guide](https://ntfy-desktop.laibe.cc/guide) covers the rest.
+
+There is no Linux or Windows release: the app runs on Linux, where only a container has tested it, and compiles for
+Windows, where nobody has run it.
 
 ## Usage
 
@@ -77,14 +86,13 @@ moving the patch version first if that tag exists. For another version, set it i
 `Cargo.lock` follows, and push the commit and its tag. The tag starts `release.yml`, which publishes the DMG, the update
 zip and `latest.json` on GitHub, then moves the Homebrew cask. Run by hand, `release.yml` stops at a draft.
 
-Nothing is released until the update key exists, so make it last:
+A release needs three things in place:
 
-1. GitHub receives every push and tag from the main repository's push mirror, and the `RELEASES_TOKEN` Actions secret can
-   write to `alaibe/ntfy-desktop`: the release waits for its tag there.
-2. `rune-update-sign keygen --out <file>` (from Rune's `rune-update`, feature `manifest-sign`) makes it. Keep a copy of
-   the file: without it, installed apps can't be updated.
-3. The file's content becomes this repository's `UPDATE_SIGNING_KEY` Actions secret.
-4. The public half, in base64, goes in `crates/ntfy-desktop/update-key.pub`. The next nightly makes the first release.
+- the main repository's push mirror, which sends GitHub every push and tag: the release waits for its tag there
+- the `RELEASES_TOKEN` Actions secret, which can write to `alaibe/ntfy-desktop`
+- the `UPDATE_SIGNING_KEY` Actions secret, the private half of `crates/ntfy-desktop/update-key.pub`. Keep a copy of it:
+  without it, installed apps can't be updated. `rune-update-sign keygen --out <file>` (from Rune's `rune-update`, feature
+  `manifest-sign`) made the pair.
 
 ## License
 
