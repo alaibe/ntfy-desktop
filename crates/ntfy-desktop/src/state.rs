@@ -16,6 +16,7 @@ use uuid::Uuid;
 
 use crate::services::{Services, read_secrets, write_secret};
 use crate::tray::Summary;
+use crate::updates::View;
 
 const HOUR: i64 = 60 * 60;
 /// Messages the feed shows before "Show older".
@@ -60,6 +61,8 @@ pub struct Ui {
     /// The display name of the topic on its settings page.
     pub topic_title: TextEdit,
     pub server_form: ServerForm,
+    /// How far the updater is; `Disabled` in a build that doesn't update itself.
+    pub update: View,
     pub login_item: Option<LoginItemStatus>,
     /// Short-lived feedback under the feed.
     pub flash: Option<String>,
@@ -87,6 +90,7 @@ impl Ui {
             topic_form: TopicForm::default(),
             topic_title: TextEdit::new(""),
             server_form: ServerForm::default(),
+            update: View::Disabled,
             login_item: None,
             flash: None,
             flash_count: 0,
@@ -219,12 +223,32 @@ impl Ui {
         }
     }
 
+    pub fn check_for_updates(&mut self) {
+        if let Some(updates) = self.services.as_mut().and_then(|s| s.updates.as_mut()) {
+            updates.check();
+        }
+    }
+
+    pub fn install_update(&mut self) {
+        if let Some(updates) = self.services.as_mut().and_then(|s| s.updates.as_mut()) {
+            updates.install();
+        }
+    }
+
+    pub fn poll_updates(&mut self, tx: &mut Tx) {
+        if let Some(updates) = self.services.as_mut().and_then(|s| s.updates.as_mut()) {
+            self.update = updates.poll(tx);
+            self.refresh_tray();
+        }
+    }
+
     fn refresh_tray(&self) {
         if let Some(services) = &self.services {
             services.update_tray(Summary {
                 unread: self.history.unread(None),
                 alert: self.history.has_unread_alert(),
                 snoozed: self.is_snoozed(),
+                update: self.update.clone(),
             });
         }
     }
@@ -476,6 +500,7 @@ impl Ui {
             name: TextEdit::new(topic),
             error: None,
         };
+        self.topic_form.name.focused = true;
     }
 
     pub fn add_topic(&mut self) {

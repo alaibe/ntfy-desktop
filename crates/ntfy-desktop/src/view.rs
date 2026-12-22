@@ -9,6 +9,7 @@ use rune_kit::{Button, ButtonVariant, IconButton, IconButtonVariant, Kit, Segmen
 use crate::icons;
 use crate::laibe::{self, Tokens};
 use crate::state::{FEED_PAGE, MUTE_CHOICES, PRIORITIES, Page, Ui, mute_choice};
+use crate::updates::View;
 
 /// The colours, and Rune's controls drawn in them.
 struct Look {
@@ -651,7 +652,12 @@ fn settings(s: &Ui, l: &Look) -> El {
     } else {
         "Install the app first."
     };
-    let general = setting("Launch at login", detail.into(), login, l);
+    let mut general = col()
+        .w_full()
+        .child(setting("Launch at login", detail.into(), login, l));
+    if let Some(updates) = updates(&s.update, l) {
+        general = general.child(updates);
+    }
     let topics = s.config.topics.iter().map(|topic| {
         let id = topic.id;
         let edit = button(
@@ -690,6 +696,33 @@ fn settings(s: &Ui, l: &Look) -> El {
         sections,
         l,
     )
+}
+
+/// How far the updater is, with what can be done about it.
+fn updates(state: &View, l: &Look) -> Option<El> {
+    let detail = match state {
+        View::Starting | View::Disabled => return None,
+        View::Idle => "Checked every day.".to_owned(),
+        View::Checking => "Checking…".to_owned(),
+        View::Downloading(version) => format!("Downloading {version}…"),
+        View::UpToDate => "You have the newest version.".to_owned(),
+        View::Installed(version) => format!("Updated to {version}."),
+        View::Ready(version) => format!("{version} is ready to install."),
+        View::DownloadRequired(version) => format!("{version} is out."),
+        View::Installing(version) => format!("Installing {version}…"),
+        View::Error(error) => error.clone(),
+    };
+    let action = match state {
+        View::Ready(_) => button("update", "Restart", ButtonVariant::Submit, l, |s, _| s.install_update()),
+        View::DownloadRequired(_) => button("update", "Download…", ButtonVariant::Neutral, l, |s, _| {
+            s.install_update()
+        }),
+        View::Checking | View::Downloading(_) | View::Installing(_) => el(),
+        _ => button("update", "Check", ButtonVariant::Neutral, l, |s, _| {
+            s.check_for_updates()
+        }),
+    };
+    Some(setting("Updates", detail, action, l))
 }
 
 const AUTHS: [Auth; 3] = [Auth::None, Auth::Basic, Auth::Token];

@@ -1,18 +1,25 @@
 use rune::{AppHandle, Tray, TrayError, TrayEvent, TrayIcon, TrayItem, TraySpec};
 
 use crate::state::Ui;
+use crate::updates::View;
 use crate::{APP_ID, APP_NAME};
 
 pub fn install(handle: AppHandle<Ui>) -> Result<Tray, TrayError> {
     let spec = TraySpec::new(APP_ID, APP_NAME, icon(Badge::Idle))
         .tooltip(APP_NAME)
-        .menu(menu(0, false));
+        .menu(menu(&Summary::default()));
     Tray::new(spec, move |event| match event {
         TrayEvent::Activate { token } => handle.update(move |s: &mut Ui, _| s.toggle_panel(token.as_deref())),
         TrayEvent::Menu(id) => match id.as_str() {
             "open" => handle.update(|s: &mut Ui, _| s.open_panel(None)),
             "read" => handle.update(|s: &mut Ui, _| s.mark_all_read(None)),
             "snooze" => handle.update(|s: &mut Ui, _| s.toggle_snooze()),
+            "check" => handle.update(|s: &mut Ui, _| {
+                s.open_panel(None);
+                s.show_settings();
+                s.check_for_updates();
+            }),
+            "update" => handle.update(|s: &mut Ui, _| s.install_update()),
             "quit" => handle.update(|s: &mut Ui, tx| {
                 s.save_now();
                 tx.quit();
@@ -24,15 +31,27 @@ pub fn install(handle: AppHandle<Ui>) -> Result<Tray, TrayError> {
 }
 
 /// What the tray icon says.
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct Summary {
     pub unread: usize,
     pub alert: bool,
     pub snoozed: bool,
+    pub update: View,
+}
+
+impl Default for Summary {
+    fn default() -> Self {
+        Self {
+            unread: 0,
+            alert: false,
+            snoozed: false,
+            update: View::Disabled,
+        }
+    }
 }
 
 impl Summary {
-    fn badge(self) -> Badge {
+    fn badge(&self) -> Badge {
         match self {
             Self { snoozed: true, .. } => Badge::Snoozed,
             Self { unread: 0, .. } => Badge::Idle,
@@ -42,7 +61,7 @@ impl Summary {
 }
 
 /// `before` is what it says now: the system applies every change, even one to the same value.
-pub fn update(tray: &Tray, before: Option<Summary>, now: Summary) {
+pub fn update(tray: &Tray, before: Option<&Summary>, now: &Summary) {
     if before == Some(now) {
         return;
     }
@@ -64,21 +83,27 @@ pub fn update(tray: &Tray, before: Option<Summary>, now: Summary) {
         Badge::Unread => format!("{APP_NAME}: {unread} unread"),
         Badge::Snoozed => format!("{APP_NAME}: snoozed"),
     });
-    tray.set_menu(menu(unread, now.snoozed));
+    tray.set_menu(menu(now));
 }
 
-fn menu(unread: usize, snoozed: bool) -> Vec<TrayItem> {
-    vec![
+fn menu(now: &Summary) -> Vec<TrayItem> {
+    let mut items = vec![
         TrayItem::action("open", "Open"),
         TrayItem::Action {
             id: "read".into(),
             label: "Mark all as read".into(),
-            enabled: unread > 0,
+            enabled: now.unread > 0,
         },
-        TrayItem::check("snooze", "Snooze for 1 hour", snoozed),
+        TrayItem::check("snooze", "Snooze for 1 hour", now.snoozed),
         TrayItem::Separator,
-        TrayItem::action("quit", "Quit"),
-    ]
+    ];
+    match &now.update {
+        View::Starting | View::Disabled => {}
+        View::Ready(version) => items.push(TrayItem::action("update", format!("Restart to update to {version}"))),
+        _ => items.push(TrayItem::action("check", "Check for updates")),
+    }
+    items.push(TrayItem::action("quit", "Quit"));
+    items
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_PROFILE_TEST_DEBUG: 0
+  SHELLCHECK_VERSION: 0.11.0
+  SHFMT_VERSION: 3.14.1
+
+jobs:
+  check:
+    runs-on: home-linux
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: https://github.com/actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # flock: apt's own lock on the shared cache fails at once instead of waiting.
+      - name: Linux packages
+        run: |
+          # archive.ubuntu.com crawls from the home server and security.ubuntu.com doesn't answer: Ubuntu's French mirror.
+          sudo sed -i -E 's#https?://(archive|security)\.ubuntu\.com/ubuntu#http://fr.archive.ubuntu.com/ubuntu#g' /etc/apt/sources.list /etc/apt/sources.list.d/*.sources 2>/dev/null || true
+          sudo mkdir -p /cache/apt/archives/partial
+          sudo apt-get update
+          sudo flock /cache/apt/lock apt-get install -y --no-install-recommends \
+            -o Dir::Cache::Archives=/cache/apt/archives \
+            build-essential pkg-config cmake clang curl
+
+      # The image has no rustup; `rustup install` with no toolchain named installs rust-toolchain.toml's.
+      - name: Rust
+        run: |
+          if ! command -v rustup > /dev/null; then
+            curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          rustup install --no-self-update
+          cargo --version
+
+      - name: Tools
+        uses: https://github.com/taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
+        with:
+          tool: shellcheck@${{ env.SHELLCHECK_VERSION }},shfmt@${{ env.SHFMT_VERSION }}
+
+      # CARGO_HOME is set only now, so rustup's and install-action's binaries stay in the job's ~/.cargo.
+      - name: Caches
+        run: |
+          {
+            echo "CARGO_HOME=/cache/cargo"
+            echo "CARGO_TARGET_DIR=/cache/target/ntfy-desktop/check"
+          } >> "$GITHUB_ENV"
+
+      # Every tracked file with a bash or sh shebang.
+      - name: Shell scripts
+        run: |
+          git ls-files -z | while IFS= read -r -d '' file; do
+            if [ -f "$file" ] && head -c 40 "$file" | grep -qE '^#!.*(bash|/sh)'; then printf '%s\0' "$file"; fi
+          done > "$RUNNER_TEMP/shell"
+          tr '\0' '\n' < "$RUNNER_TEMP/shell"
+
+      - name: Format
+        run: |
+          xargs -0 -r shfmt -d -i 4 -ci -bn < "$RUNNER_TEMP/shell"
+          cargo fmt --check
+
+      - name: Lint
+        run: |
+          xargs -0 -r shellcheck -S warning < "$RUNNER_TEMP/shell"
+          xargs -0 -r -n 1 bash -n < "$RUNNER_TEMP/shell"
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Tests
+        run: cargo test --workspace --locked

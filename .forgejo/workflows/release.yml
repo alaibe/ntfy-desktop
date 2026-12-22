@@ -1,0 +1,298 @@
+name: Release
+
+# A tag v<version> publishes; a run by hand leaves its draft on GitHub for a look. macOS only for now.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+# One release at a time per tag, never cancelled halfway through an upload.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  RELEASES_REPOSITORY: alaibe/ntfy-desktop
+  # gh talks to GitHub, not to the Forgejo the job runs for; the home runner's image has no gh of its own.
+  GH_HOST: github.com
+  GH_VERSION: 2.104.0
+  GH_SHA256: 98cb101ad87dbbd3f6b2f2bfcbd43197ccd07643140121d8a9cfaa91eadbc24e
+
+jobs:
+  prepare:
+    runs-on: home-linux
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      build: ${{ steps.version.outputs.build }}
+      release_id: ${{ steps.release.outputs.id }}
+    steps:
+      - name: Secrets are set
+        env:
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          for name in RELEASES_TOKEN UPDATE_SIGNING_KEY; do
+            [ -n "${!name}" ] || { echo "The $name secret is not set." >&2; exit 1; }
+          done
+
+      - uses: https://github.com/actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: gh
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/gh.tar.gz" "https://github.com/cli/cli/releases/download/v$GH_VERSION/gh_${GH_VERSION}_linux_amd64.tar.gz"
+          echo "$GH_SHA256  $RUNNER_TEMP/gh.tar.gz" | sha256sum -c -
+          sudo tar -xzf "$RUNNER_TEMP/gh.tar.gz" -C /usr/local --strip-components=1
+
+      # The build number is the updater's sequence: it refuses one lower than it has seen.
+      - id: version
+        name: Cargo.toml agrees with the tag
+        run: |
+          V=$(scripts/version.sh)
+          case "${{ github.ref }}" in
+            refs/tags/*) [ "${{ github.ref_name }}" = "v$V" ] || { echo "tag ${{ github.ref_name }} does not match Cargo.toml's $V" >&2; exit 1; } ;;
+          esac
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "build=$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
+
+      # A copy released with another key, or none, could never update itself.
+      - name: The app carries the update key's public half
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          # The fixed bytes make the 32-byte seed the private key file openssl reads.
+          public=$({ printf '\x30\x2e\x02\x01\x00\x30\x05\x06\x03\x2b\x65\x70\x04\x22\x04\x20'; printf '%s' "$UPDATE_SIGNING_KEY" | base64 -d; } |
+            openssl pkey -inform DER -pubout -outform DER | tail -c 32 | base64)
+          carried=$(tr -d '[:space:]' < crates/ntfy-desktop/update-key.pub)
+          [ "$public" = "$carried" ] || { echo "update-key.pub has '$carried', but the secret's public half is '$public'" >&2; exit 1; }
+
+      # A release whose tag GitHub lacks would be made from GitHub's main, then overwritten by the mirror.
+      - name: GitHub has the tag, at this commit
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          TAG="${{ github.ref_name }}"
+          for attempt in $(seq 60); do
+            ref=$(gh api "repos/$RELEASES_REPOSITORY/git/ref/tags/$TAG" --jq '"\(.object.type) \(.object.sha)"' 2>/dev/null || true)
+            if [ "${ref%% *}" = tag ]; then
+              ref="commit $(gh api "repos/$RELEASES_REPOSITORY/git/tags/${ref#* }" --jq .object.sha)"
+            fi
+            [ "${ref#* }" = "$GITHUB_SHA" ] && { echo "GitHub has $TAG at $GITHUB_SHA."; exit 0; }
+            sleep 10
+          done
+          echo "After ten minutes GitHub's $TAG is '${ref:-missing}', not $GITHUB_SHA: is the push mirror to GitHub working?" >&2
+          exit 1
+
+      - name: Release notes
+        run: |
+          PREVIOUS=$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2>/dev/null || true)
+          if [ -n "$PREVIOUS" ]; then
+            git log --no-merges --format='- %s' "$PREVIOUS..HEAD" > "$RUNNER_TEMP/all-notes"
+            COUNT=$(wc -l < "$RUNNER_TEMP/all-notes")
+            head -n 50 "$RUNNER_TEMP/all-notes" > "$RUNNER_TEMP/notes"
+            [ "$COUNT" -le 50 ] || echo "- And $((COUNT - 50)) more changes" >> "$RUNNER_TEMP/notes"
+          else
+            echo "The first release of ntfy desktop." > "$RUNNER_TEMP/notes"
+          fi
+          cat "$RUNNER_TEMP/notes"
+
+      - id: release
+        name: Draft release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          V="${{ steps.version.outputs.version }}"
+          TAG="v$V"
+          # Looking a release up by tag never finds a draft.
+          release=$(gh api "repos/$RELEASES_REPOSITORY/releases" --paginate \
+            --jq ".[] | select(.tag_name == \"$TAG\") | \"\(.id) \(.draft)\"" | head -1)
+          if [ -n "$release" ]; then
+            [ "${release#* }" = true ] || { echo "ntfy desktop $V is already published; this run would overwrite its files." >&2; exit 1; }
+            id=${release%% *}
+          else
+            id=$(gh api "repos/$RELEASES_REPOSITORY/releases" \
+              -f tag_name="$TAG" -f name="ntfy desktop $V" \
+              -F body=@"$RUNNER_TEMP/notes" -F draft=true -F prerelease=false --jq .id)
+          fi
+          [[ "$id" =~ ^[0-9]+$ ]] || { echo "no release id: $id" >&2; exit 1; }
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+  macos:
+    needs: prepare
+    runs-on: mac
+    timeout-minutes: 90
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      BUILD: ${{ needs.prepare.outputs.build }}
+    steps:
+      # actions/checkout adds a safe.directory to the global git config: a throwaway one, not Anthony's ~/.gitconfig.
+      - uses: https://github.com/actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        env:
+          GIT_CONFIG_GLOBAL: ${{ runner.temp }}/gitconfig
+
+      - name: Secrets are set
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          for name in APPLE_CERTIFICATE APPLE_SIGNING_IDENTITY; do
+            [ -n "${!name}" ] || { echo "The $name secret is not set." >&2; exit 1; }
+          done
+
+      # `rustup install` with no toolchain named installs rust-toolchain.toml's.
+      - name: The Mac's tools
+        run: |
+          WORK=$(mktemp -d)
+          echo "WORK=$WORK" >> "$GITHUB_ENV"
+          rustup install --no-self-update
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          cargo --version
+          xcodebuild -version; gh --version
+
+      # Its bundler and its update signer, at the revision the app is built with.
+      - name: Rune's tools
+        run: |
+          REV=$(sed -n 's/^rune = .*rev = "\([0-9a-f]*\)".*/\1/p' Cargo.toml)
+          [ -n "$REV" ] || { echo "no Rune revision in Cargo.toml" >&2; exit 1; }
+          export CARGO_TARGET_DIR="$WORK/tools-target"
+          cargo install --locked --root "$WORK/tools" --git https://github.com/anomalyco/rune --rev "$REV" rune-cli
+          cargo install --locked --root "$WORK/tools" --git https://github.com/anomalyco/rune --rev "$REV" \
+            rune-update --features manifest-sign --bin rune-update-sign
+
+      - name: Signing keychain
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: |
+          KEYCHAIN="$WORK/signing.keychain-db"
+          PASS=$(openssl rand -hex 16)
+          security create-keychain -p "$PASS" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$PASS" "$KEYCHAIN"
+          printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$WORK/certificate.p12"
+          security import "$WORK/certificate.p12" -k "$KEYCHAIN" -P "$APPLE_CERTIFICATE_PASSWORD" \
+            -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$PASS" "$KEYCHAIN" > /dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          rm "$WORK/certificate.p12"
+          echo "KEYCHAIN=$KEYCHAIN" >> "$GITHUB_ENV"
+
+      - name: Build, sign and pack
+        run: |
+          RUNE="$WORK/tools/bin/rune" scripts/package-macos.sh "${{ secrets.APPLE_SIGNING_IDENTITY }}" "$KEYCHAIN"
+          found=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "dist/ntfy desktop.app/Contents/Info.plist")
+          [ "$found" = "$VERSION" ] || { echo "the app says $found, expected $VERSION" >&2; exit 1; }
+          echo "DMG=$PWD/dist/ntfy-desktop-$VERSION.dmg" >> "$GITHUB_ENV"
+          echo "UPDATE=$PWD/dist/ntfy-desktop-$VERSION-macos.zip" >> "$GITHUB_ENV"
+
+      # Updates check the signing team, not the notarization, so they work while NOTARIZE is off.
+      - name: Notarize and staple the DMG when NOTARIZE is on
+        # A repository variable, off until Apple's new developer agreement is accepted.
+        if: ${{ vars.NOTARIZE == 'true' }}
+        env:
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
+        run: |
+          printf '%s\n' "$APPLE_API_PRIVATE_KEY" > "$WORK/AuthKey.p8"
+          xcrun notarytool submit "$DMG" --key "$WORK/AuthKey.p8" --key-id "$APPLE_API_KEY" \
+            --issuer "$APPLE_API_ISSUER" --wait
+          rm "$WORK/AuthKey.p8"
+          xcrun stapler staple "$DMG"
+          spctl --assess --type open --context context:primary-signature --verbose "$DMG"
+
+      # Both Macs' keys name the one universal zip.
+      - name: latest.json and SHA256SUMS
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          URL="https://github.com/$RELEASES_REPOSITORY/releases/download/v$VERSION/$(basename "$UPDATE")"
+          "$WORK/tools/bin/rune-update-sign" manifest --app ntfy-desktop --artifact desktop --channel stable \
+            --version "$VERSION" --sequence "$BUILD" --key-env UPDATE_SIGNING_KEY \
+            --target "darwin-aarch64=$UPDATE@$URL" --target "darwin-x86_64=$UPDATE@$URL" -o dist/latest.json
+          cat dist/latest.json
+          (cd dist && shasum -a 256 "$(basename "$DMG")" "$(basename "$UPDATE")" | tee SHA256SUMS)
+
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          gh release upload "v$VERSION" "$DMG" "$UPDATE" dist/latest.json dist/SHA256SUMS \
+            --clobber --repo "$RELEASES_REPOSITORY"
+
+      - name: Remove the signing keychain and the work folder
+        if: always()
+        run: |
+          [ -n "${KEYCHAIN:-}" ] && security delete-keychain "$KEYCHAIN" || true
+          [ -n "${WORK:-}" ] && rm -rf "$WORK" || true
+
+  publish:
+    needs: [prepare, macos]
+    # Only a tag's run publishes; a run by hand leaves its draft for a look.
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: home-linux
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+    steps:
+      - name: gh
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/gh.tar.gz" "https://github.com/cli/cli/releases/download/v$GH_VERSION/gh_${GH_VERSION}_linux_amd64.tar.gz"
+          echo "$GH_SHA256  $RUNNER_TEMP/gh.tar.gz" | sha256sum -c -
+          sudo tar -xzf "$RUNNER_TEMP/gh.tar.gz" -C /usr/local --strip-components=1
+
+      - name: Leave draft
+        run: |
+          RELEASE="repos/$RELEASES_REPOSITORY/releases/${{ needs.prepare.outputs.release_id }}"
+          count=$(gh api "$RELEASE/assets" --jq length)
+          [ "$count" -eq 4 ] || { echo "expected the DMG, the update zip, latest.json and SHA256SUMS, found $count files" >&2; exit 1; }
+          gh api -X PATCH "$RELEASE" -F draft=false --silent
+
+      # Written whole: a change made in the tap alone is lost at the next release.
+      - name: Move the Homebrew cask to this release
+        run: |
+          DMG="ntfy-desktop-$VERSION.dmg"
+          curl -fsSL -o "$DMG" "https://github.com/$RELEASES_REPOSITORY/releases/download/v$VERSION/$DMG"
+          SHA=$(sha256sum "$DMG" | cut -d' ' -f1)
+          gh repo clone alaibe/homebrew-tap tap -- --depth 1
+          cat > tap/Casks/ntfy-desktop.rb <<EOF
+          cask "ntfy-desktop" do
+            version "$VERSION"
+            sha256 "$SHA"
+
+            url "https://github.com/alaibe/ntfy-desktop/releases/download/v#{version}/ntfy-desktop-#{version}.dmg"
+            name "ntfy desktop"
+            desc "Menu-bar client for ntfy"
+            homepage "https://github.com/alaibe/ntfy-desktop"
+
+            livecheck do
+              url :url
+              strategy :github_latest
+            end
+
+            auto_updates true
+            depends_on macos: ">= :ventura"
+
+            app "ntfy desktop.app"
+
+            zap trash: "~/Library/Application Support/cc.laibe.ntfy-desktop"
+          end
+          EOF
+          cat tap/Casks/ntfy-desktop.rb
+          gh auth setup-git
+          git -C tap add Casks/ntfy-desktop.rb
+          git -C tap -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "ntfy-desktop $VERSION"
+          git -C tap push

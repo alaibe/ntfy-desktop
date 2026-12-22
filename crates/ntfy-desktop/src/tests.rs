@@ -5,6 +5,7 @@ use ntfy_core::message::Message;
 use rune::{Env, Runtime, TextEdit};
 
 use crate::state::{Page, SCENES, Ui, mute_choice};
+use crate::updates::View;
 use crate::view::view;
 
 struct Harness {
@@ -192,4 +193,22 @@ fn a_single_topic_can_be_published_to_unfiltered() {
     h.edit(|s| s.draft = TextEdit::new("hello"));
     h.click("publish");
     assert!(h.rt.state.draft.text.is_empty(), "sent");
+}
+
+#[test]
+fn settings_offer_updates_only_in_builds_that_update() {
+    let mut h = Harness::new(Ui::demo());
+    h.edit(Ui::show_settings);
+    assert!(h.rt.try_click("update").is_err());
+    h.edit(|s| s.update = View::Ready("9.9.9".into()));
+    assert!(h.rt.try_click("update").is_ok());
+}
+
+#[test]
+fn a_new_topic_is_typed_straight_away() {
+    let mut h = Harness::new(Ui::demo());
+    h.edit(Ui::new_topic);
+    h.rt.key(rune::Key::Text("a".into()).into());
+    h.rt.frame(1.0);
+    assert_eq!(h.rt.state.topic_form.name.text, "a");
 }

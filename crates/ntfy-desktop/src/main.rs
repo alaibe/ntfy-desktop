@@ -7,6 +7,7 @@ mod state;
 #[cfg(test)]
 mod tests;
 mod tray;
+mod updates;
 mod view;
 
 use std::path::PathBuf;
@@ -18,6 +19,7 @@ use rune_notify::Identity;
 
 use services::Services;
 use state::{Page, Ui};
+use updates::Updates;
 
 pub const APP_ID: &str = "cc.laibe.ntfy-desktop";
 pub const APP_NAME: &str = "ntfy desktop";
@@ -25,6 +27,8 @@ pub const APP_NAME: &str = "ntfy desktop";
 pub const PANEL: (f32, f32) = (380.0, 560.0);
 
 fn main() {
+    // The updater starts the new version this way to put it in place of the old one, before anything else runs.
+    rune_update::apply::run_if_asked(|| Some(data_dir()));
     let headless = rune::is_headless();
     rune::set_app_id(APP_ID);
     rune::url_schemes(["ntfy"]);
@@ -86,7 +90,8 @@ fn main() {
     });
 
     let tray = Arc::new(Mutex::new(None));
-    let services = Services::new(handle.clone(), storage, Arc::clone(&tray));
+    let updates = Updates::start(&handle, &data_dir());
+    let services = Services::new(handle.clone(), storage, Arc::clone(&tray), updates);
     // `on_ready` waits for a first window, which a quiet start doesn't open, so begin from the event loop instead.
     handle.update(|s: &mut Ui, _| s.start());
 

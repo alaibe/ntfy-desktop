@@ -14,6 +14,7 @@ use tokio::runtime::Runtime;
 use uuid::Uuid;
 
 use crate::state::Ui;
+use crate::updates::Updates;
 use crate::{APP_ID, PANEL, tray};
 
 pub type TraySlot = Arc<Mutex<Option<Tray>>>;
@@ -23,6 +24,7 @@ pub struct Services {
     pub storage: Storage,
     pub connections: Connections,
     pub http: reqwest::Client,
+    pub updates: Option<Updates>,
     tray: TraySlot,
     tray_says: Cell<Option<tray::Summary>>,
     runtime: Runtime,
@@ -41,7 +43,7 @@ impl Events for Sink {
 }
 
 impl Services {
-    pub fn new(handle: AppHandle<Ui>, storage: Storage, tray: TraySlot) -> Self {
+    pub fn new(handle: AppHandle<Ui>, storage: Storage, tray: TraySlot, updates: Option<Updates>) -> Self {
         let mut builder = tokio::runtime::Builder::new_multi_thread();
         let runtime = builder
             .worker_threads(2)
@@ -55,6 +57,7 @@ impl Services {
             storage,
             connections,
             http: reqwest::Client::new(),
+            updates,
             tray,
             tray_says: Cell::new(None),
             runtime,
@@ -103,7 +106,7 @@ impl Services {
 
     pub fn update_tray(&self, summary: tray::Summary) {
         if let Some(tray) = self.tray.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
-            tray::update(tray, self.tray_says.replace(Some(summary)), summary);
+            tray::update(tray, self.tray_says.replace(Some(summary.clone())).as_ref(), &summary);
         }
     }
 
