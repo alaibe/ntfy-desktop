@@ -1,5 +1,6 @@
 use rune::{AppHandle, Tray, TrayError, TrayEvent, TrayIcon, TrayItem, TraySpec};
 
+use crate::commands::Command;
 use crate::state::Ui;
 use crate::updates::View;
 use crate::{APP_ID, APP_NAME};
@@ -8,26 +9,32 @@ pub fn install(handle: AppHandle<Ui>) -> Result<Tray, TrayError> {
     let spec = TraySpec::new(APP_ID, APP_NAME, icon(Badge::Idle))
         .tooltip(APP_NAME)
         .menu(menu(&Summary::default()));
-    Tray::new(spec, move |event| match event {
-        TrayEvent::Activate { token } => handle.update(move |s: &mut Ui, _| s.toggle_panel(token.as_deref())),
-        TrayEvent::Menu(id) => match id.as_str() {
-            "open" => handle.update(|s: &mut Ui, _| s.open_panel(None)),
-            "read" => handle.update(|s: &mut Ui, _| s.mark_all_read(None)),
-            "snooze" => handle.update(|s: &mut Ui, _| s.toggle_snooze()),
-            "check" => handle.update(|s: &mut Ui, _| {
-                s.open_panel(None);
-                s.show_settings();
-                s.check_for_updates();
-            }),
-            "update" => handle.update(|s: &mut Ui, _| s.install_update()),
-            "quit" => handle.update(|s: &mut Ui, tx| {
-                s.save_now();
-                tx.quit();
-            }),
-            _ => {}
-        },
-        _ => {}
+    Tray::new(spec, move |event| {
+        let commands = match event {
+            TrayEvent::Activate { token } => vec![Command::TogglePanel(token)],
+            TrayEvent::Menu(id) => picked(id.as_str()),
+            _ => return,
+        };
+        handle.update(move |s: &mut Ui, tx| {
+            for command in commands {
+                s.run(command, tx);
+            }
+        });
     })
+}
+
+/// What a menu item does.
+fn picked(id: &str) -> Vec<Command> {
+    match id {
+        "open" => vec![Command::OpenPanel],
+        "read" => vec![Command::MarkAllRead(None)],
+        "snooze" => vec![Command::ToggleSnooze],
+        // Settings show how the check went.
+        "check" => vec![Command::OpenPanel, Command::ShowSettings, Command::CheckForUpdates],
+        "update" => vec![Command::InstallUpdate],
+        "quit" => vec![Command::Quit],
+        _ => vec![],
+    }
 }
 
 /// What the tray icon says.
@@ -128,6 +135,21 @@ fn icon(badge: Badge) -> TrayIcon {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_menu_item_does_something() {
+        for update in [View::Idle, View::Ready("9.9.9".into())] {
+            let now = Summary {
+                update,
+                ..Summary::default()
+            };
+            for item in menu(&now) {
+                if let TrayItem::Action { id, .. } | TrayItem::Check { id, .. } = item {
+                    assert!(!picked(id.as_str()).is_empty());
+                }
+            }
+        }
+    }
 
     #[test]
     fn every_badge_has_an_icon() {

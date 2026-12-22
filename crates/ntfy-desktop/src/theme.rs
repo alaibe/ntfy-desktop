@@ -1,5 +1,5 @@
-//! The laibe design system (as of 2026-12-01) on Rune: the values of its `tokens/tokens.css`, with the `phosphor`
-//! accent. Change them there first.
+//! The look: colours, type and fonts, and Rune's controls drawn in them. The values are the design system's
+//! `tokens/tokens.css` (as of 2026-12-01) with the `phosphor` accent: change them there first.
 
 use rune::{Color, Shadow, TextStyle};
 use rune_kit::{Kit, Radius};
@@ -23,6 +23,24 @@ pub const META: TextStyle = TextStyle::new(12.0, 400.0).mono().lh(16.0).features
 pub const ROW: TextStyle = TextStyle::new(14.0, 400.0).lh(19.0);
 pub const ROW_UNREAD: TextStyle = TextStyle::new(14.0, 600.0).lh(19.0);
 pub const TEXT: TextStyle = TextStyle::new(13.0, 400.0).lh(17.5);
+
+/// What every component draws with.
+pub struct Look {
+    pub t: Tokens,
+    pub k: Kit,
+    /// The same with fields in mono, for names, addresses and keys.
+    pub code: Kit,
+}
+
+impl Look {
+    pub fn new(dark: bool) -> Self {
+        let t = Tokens::new(dark);
+        let k = t.kit(dark);
+        let mut code = k.clone();
+        code.ty.ui_compact = CODE;
+        Self { t, k, code }
+    }
+}
 
 #[derive(Clone, Copy)]
 pub struct Tokens {

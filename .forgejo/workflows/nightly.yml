@@ -1,0 +1,100 @@
+# Tags a release at 08:30 in Paris when main has app changes since the last `v*` tag; release.yml builds it.
+
+name: Nightly release
+
+on:
+  schedule:
+    # After Grenier's, Kestrel's and Statim's nightlies; Forgejo reads a bare cron as UTC.
+    - cron: 'TZ=Europe/Paris 30 8 * * *'
+  workflow_dispatch:
+
+# Never cancelled: a cancelled run could stop between its version commit and its tag.
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+env:
+  # Over SSH: a tag pushed with the job's own token would start no release.yml.
+  ORIGIN: ssh://git@git.laibe.cc:2222/anthony/ntfy-desktop.git
+
+jobs:
+  due:
+    runs-on: home-linux
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      due: ${{ steps.due.outputs.due }}
+    steps:
+      # main as it is now: a scheduled run's own commit can be an older one, and its version commit would not push.
+      - uses: https://github.com/actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - id: due
+        name: Commits since the last release
+        run: |
+          # release.yml refuses an app without the key, so a tag now would only fail.
+          if ! grep -q '[^[:space:]]' crates/ntfy-desktop/update-key.pub; then
+            echo "update-key.pub is empty: no releases until it holds the update key (README.md, Releases)."
+            exit 0
+          fi
+          LAST=$(git describe --tags --abbrev=0 --match 'v*' HEAD 2>/dev/null || true)
+          if [ -z "$LAST" ]; then
+            echo "No release yet: the first is due."
+            echo "due=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          COUNT=$(git rev-list --count "$LAST..HEAD")
+          # Commits that only touch the workflows, the markdown or the screenshots make no release.
+          APP=$(git rev-list --count "$LAST..HEAD" -- . ':(exclude).forgejo' ':(exclude)screenshots' ':(exclude,glob)*.md')
+          echo "$COUNT commits since $LAST, $APP of them changing the app"
+          [ "$APP" -eq 0 ] || echo "due=true" >> "$GITHUB_OUTPUT"
+
+  tag:
+    needs: due
+    if: needs.due.outputs.due == 'true'
+    runs-on: mac
+    timeout-minutes: 60
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_PROFILE_TEST_DEBUG: 0
+    steps:
+      # actions/checkout adds a safe.directory to the global git config: a throwaway one, not Anthony's ~/.gitconfig.
+      - uses: https://github.com/actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: main
+          fetch-depth: 0
+        env:
+          GIT_CONFIG_GLOBAL: ${{ runner.temp }}/gitconfig
+
+      # `rustup install` with no toolchain named installs rust-toolchain.toml's.
+      - name: Rust
+        run: |
+          rustup install --no-self-update
+          cargo --version
+
+      # Here too: CI is Linux, and nothing checks that it passed on the commit this tags.
+      - name: Tests
+        run: cargo test --workspace --locked
+
+      - name: Version, commit and tag
+        run: |
+          [ -z "$(git status --porcelain)" ] || { git status --short; echo "the checkout isn't clean" >&2; exit 1; }
+          V=$(scripts/version.sh)
+          if git rev-parse -q --verify "refs/tags/v$V" > /dev/null; then
+            NEXT="${V%.*}.$((${V##*.} + 1))"
+            perl -0pi -e "s/(\[workspace\.package\]\nversion = \")\Q$V\E\"/\${1}$NEXT\"/" Cargo.toml
+            cargo update --workspace --offline
+            [ "$(scripts/version.sh)" = "$NEXT" ] || { echo "Cargo.toml still says $(scripts/version.sh)" >&2; exit 1; }
+            git add Cargo.toml Cargo.lock
+            git -c user.name="ntfy desktop nightly" -c user.email="nightly@git.laibe.cc" commit -q -m "ntfy desktop $NEXT"
+            git push "$ORIGIN" HEAD:main
+            V=$NEXT
+          fi
+          git tag "v$V"
+          git push "$ORIGIN" "v$V"
+          echo "Tagged v$V: release.yml builds it."

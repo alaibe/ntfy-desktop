@@ -1,24 +1,26 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod commands;
+mod components;
 mod icons;
-mod laibe;
 mod services;
 mod state;
 #[cfg(test)]
 mod tests;
+mod theme;
 mod tray;
 mod updates;
-mod view;
+mod views;
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use ntfy_core::storage::Storage;
-use rune::{App, AppSpec, Key, KeyEvent, PowerEvent, Tx, WindowOptions};
+use rune::{App, AppSpec, PowerEvent, WindowOptions};
 use rune_notify::Identity;
 
 use services::Services;
-use state::{Page, Ui};
+use state::Ui;
 use updates::Updates;
 
 pub const APP_ID: &str = "cc.laibe.ntfy-desktop";
@@ -42,11 +44,11 @@ fn main() {
     }
 
     let mut app = App::new(AppSpec::<Ui> {
-        on_key: Some(on_key),
+        on_key: Some(commands::on_key),
         scenes: state::SCENES,
-        fonts: laibe::FONTS,
-        families: laibe::FAMILIES,
-        ..AppSpec::new(APP_NAME, PANEL, Ui::demo, view::view)
+        fonts: theme::FONTS,
+        families: theme::FAMILIES,
+        ..AppSpec::new(APP_NAME, PANEL, Ui::demo, views::view)
     })
     .window_options(
         WindowOptions::default()
@@ -125,17 +127,4 @@ fn data_dir() -> PathBuf {
             };
             rune::dirs::AppDirs::new(id).map_or_else(|| PathBuf::from("."), |dirs| dirs.data().to_owned())
         })
-}
-
-fn on_key(s: &mut Ui, event: &KeyEvent, tx: &mut Tx) -> bool {
-    match &event.key {
-        Key::Command(',') => s.show_settings(),
-        Key::Command('q') => tx.quit(),
-        Key::Text(text) if text == "n" => s.new_topic(),
-        Key::Escape if matches!(s.page, Page::Topic(_) | Page::Server(_)) => s.show_settings(),
-        Key::Escape if s.page != Page::Feed => s.page = Page::Feed,
-        Key::Escape => tx.close_window(),
-        _ => return false,
-    }
-    true
 }

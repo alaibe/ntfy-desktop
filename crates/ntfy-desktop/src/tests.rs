@@ -4,9 +4,10 @@ use ntfy_core::history::History;
 use ntfy_core::message::Message;
 use rune::{Env, Runtime, TextEdit};
 
+use crate::commands::Command;
 use crate::state::{Page, SCENES, Ui, mute_choice};
 use crate::updates::View;
-use crate::view::view;
+use crate::views::view;
 
 struct Harness {
     rt: Runtime<Ui>,
@@ -21,6 +22,11 @@ impl Harness {
 
     fn click(&mut self, key: &str) {
         self.rt.click(key);
+    }
+
+    fn run(&mut self, command: Command) {
+        self.rt.update(|s, tx| s.run(command, tx));
+        self.rt.frame(0.5);
     }
 
     fn edit(&mut self, f: impl FnOnce(&mut Ui)) {
@@ -123,7 +129,7 @@ fn unsafe_links_are_not_opened() {
                 ..Message::default()
             },
         );
-        s.open_message(&format!("{server}-evil"), tx);
+        s.run(Command::OpenMessage(format!("{server}-evil")), tx);
     });
     assert!(h.rt.state.flash.as_ref().is_some_and(|f| f.starts_with("Not opened")));
 }
@@ -133,7 +139,7 @@ fn muting_and_snoozing() {
     let mut h = Harness::new(Ui::demo());
     let id = h.rt.state.config.topics[0].id;
     for choice in 0..4 {
-        h.edit(|s| s.mute(id, choice));
+        h.run(Command::Mute(id, choice));
         let s = &h.rt.state;
         assert_eq!(mute_choice(s.config.topic(id).unwrap(), ntfy_core::now()), choice);
     }
@@ -147,10 +153,8 @@ fn muting_and_snoozing() {
 fn a_sign_in_needs_every_field() {
     let mut h = Harness::new(Ui::demo());
     let id = h.rt.state.config.servers[1].id;
-    h.edit(|s| {
-        s.edit_server(id);
-        s.server_form.auth = Auth::Basic;
-    });
+    h.run(Command::ShowServer(id));
+    h.run(Command::SetAuth(Auth::Basic));
     h.click("save");
     assert!(matches!(h.rt.state.server_form.result, Some(Err(_))));
     assert_eq!(h.rt.state.config.servers[1].auth, Auth::None);
@@ -167,7 +171,7 @@ fn a_sign_in_needs_every_field() {
 fn a_late_status_of_a_removed_server_is_ignored() {
     let mut h = Harness::new(Ui::demo());
     let id = h.rt.state.config.servers[0].id;
-    h.edit(|s| s.remove_server(id));
+    h.run(Command::RemoveServer(id));
     h.edit(|s| s.status_changed(id, Status::Connected));
     assert!(!h.rt.state.status.contains_key(&id));
 }
@@ -198,7 +202,7 @@ fn a_single_topic_can_be_published_to_unfiltered() {
 #[test]
 fn settings_offer_updates_only_in_builds_that_update() {
     let mut h = Harness::new(Ui::demo());
-    h.edit(Ui::show_settings);
+    h.run(Command::ShowSettings);
     assert!(h.rt.try_click("update").is_err());
     h.edit(|s| s.update = View::Ready("9.9.9".into()));
     assert!(h.rt.try_click("update").is_ok());
@@ -207,8 +211,21 @@ fn settings_offer_updates_only_in_builds_that_update() {
 #[test]
 fn a_new_topic_is_typed_straight_away() {
     let mut h = Harness::new(Ui::demo());
-    h.edit(Ui::new_topic);
+    h.run(Command::NewTopic);
     h.rt.key(rune::Key::Text("a".into()).into());
     h.rt.frame(1.0);
     assert_eq!(h.rt.state.topic_form.name.text, "a");
+}
+
+#[test]
+fn escape_goes_one_page_up() {
+    let mut h = Harness::new(Ui::demo());
+    let topic = h.rt.state.config.topics[0].id;
+    h.run(Command::ShowFeed(Some(topic)));
+    h.run(Command::ShowTopic(topic));
+    for page in [Page::Settings, Page::Feed] {
+        h.run(Command::Back);
+        assert_eq!(h.rt.state.page, page);
+    }
+    assert_eq!(h.rt.state.filter, Some(topic), "the feed keeps its topic");
 }

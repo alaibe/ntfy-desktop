@@ -1,0 +1,58 @@
+//! What applies to the whole app: snooze, launch at login and updates.
+
+use ntfy_core::now;
+use rune::Tx;
+use rune::login_item::{LoginItemStatus, login_item_status, set_login_item};
+
+use super::{HOUR, Page, ServerForm, Ui};
+
+impl Ui {
+    pub fn show_settings(&mut self) {
+        self.page = Page::Settings;
+        self.server_form = ServerForm::default();
+        if let Some(services) = &self.services {
+            services.run_blocking(login_item_status, |s, status| s.login_item = Some(status));
+        }
+    }
+
+    pub fn is_snoozed(&self) -> bool {
+        self.config.is_snoozed(now())
+    }
+
+    pub fn toggle_snooze(&mut self) {
+        self.config.snoozed_until = (!self.is_snoozed()).then(|| now() + HOUR);
+        self.config_changed();
+    }
+
+    pub fn toggle_login_item(&mut self) {
+        let enable = !self.login_item.is_some_and(LoginItemStatus::is_enabled);
+        if let Some(services) = &self.services {
+            services.run_blocking(
+                move || set_login_item(enable),
+                |s, result| match result {
+                    Ok(status) => s.login_item = Some(status),
+                    Err(err) => s.show_flash(format!("Can't change launch at login: {err}")),
+                },
+            );
+        }
+    }
+
+    pub fn check_for_updates(&mut self) {
+        if let Some(updates) = self.services.as_mut().and_then(|s| s.updates.as_mut()) {
+            updates.check();
+        }
+    }
+
+    pub fn install_update(&mut self) {
+        if let Some(updates) = self.services.as_mut().and_then(|s| s.updates.as_mut()) {
+            updates.install();
+        }
+    }
+
+    pub fn poll_updates(&mut self, tx: &mut Tx) {
+        if let Some(updates) = self.services.as_mut().and_then(|s| s.updates.as_mut()) {
+            self.update = updates.poll(tx);
+            self.refresh_tray();
+        }
+    }
+}
