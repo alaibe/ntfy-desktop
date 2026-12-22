@@ -4,8 +4,10 @@ param([string]$Setup, [string]$Version)
 $ErrorActionPreference = 'Stop'
 
 function Run([string]$File, [string[]]$Arguments) {
-    # Both are windowed programs, which PowerShell doesn't wait for by itself.
-    $process = Start-Process -FilePath $File -ArgumentList $Arguments -PassThru -Wait
+    # Both are windowed programs, which PowerShell doesn't wait for by itself. Without --quiet they say what went wrong.
+    $errors = Join-Path $env:RUNNER_TEMP 'ntfy-desktop-setup.log'
+    $process = Start-Process -FilePath $File -ArgumentList $Arguments -PassThru -Wait -RedirectStandardError $errors
+    Get-Content $errors
     if ($process.ExitCode -ne 0) { throw "$File $Arguments ended with $($process.ExitCode)" }
 }
 
@@ -13,7 +15,7 @@ $root = Join-Path $env:LOCALAPPDATA 'Programs\ntfy desktop'
 $app = Join-Path $root 'ntfy-desktop.exe'
 if (Test-Path $root) { throw "$root is there already" }
 
-Run (Resolve-Path $Setup).Path @('--quiet', '--no-launch')
+Run (Resolve-Path $Setup).Path @('--no-launch')
 Get-ChildItem $root | Format-Table Name, Length
 $receipt = Get-Content (Join-Path $root 'install.json') -Raw
 $receipt
@@ -43,7 +45,7 @@ Get-ChildItem -Recurse $data | Format-Table FullName, Length
 if ($ended) { throw "the app ended by itself with $($running.ExitCode)" }
 if (Select-String -Path $log -Pattern 'updater: off' -Quiet) { throw 'the app would not update itself' }
 
-Run $app @('--uninstall', '--quiet', '--purge')
+Run $app @('--uninstall', '--purge')
 # The uninstaller finishes from a copy of itself, once this one has ended.
 for ($i = 0; $i -lt 30 -and ((Test-Path $app) -or (Test-Path $data)); $i++) { Start-Sleep -Seconds 1 }
 foreach ($left in $app, $data) { if (Test-Path $left) { throw "$left is still there" } }
