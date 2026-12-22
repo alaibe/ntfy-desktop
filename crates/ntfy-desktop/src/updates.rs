@@ -14,7 +14,7 @@ use rune_update::feed::StaticJsonFeed;
 #[cfg(not(windows))]
 use rune_update::hooks::DefaultHooks;
 #[cfg(target_os = "linux")]
-use rune_update::linux::{LinuxPlatform, LinuxUpdateConfig};
+use rune_update::linux::{Linux, LinuxUpdateConfig};
 pub use rune_update::machine::View;
 use rune_update::platform::Platform;
 use rune_update::service::{QuitDecision, QuitRequester, UpdaterService};
@@ -178,7 +178,7 @@ fn linux_config(config: &UpdaterConfig) -> LinuxUpdateConfig {
 fn platform(config: &UpdaterConfig, feed: &str, store: PathBuf) -> Option<Arc<dyn Platform>> {
     let exe = std::env::current_exe().ok()?;
     let engine = engine(config, feed, store);
-    let platform = LinuxPlatform::with_engine(&exe, linux_config(config), engine, Arc::new(DefaultHooks))?;
+    let platform = Linux::with_engine(&exe, linux_config(config), engine, Arc::new(DefaultHooks))?;
     Some(Arc::new(platform))
 }
 
