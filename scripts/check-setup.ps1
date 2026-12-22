@@ -35,7 +35,7 @@ try {
     # Its own folder and not NTFY_DESKTOP_DATA's, which turns updates off. Stats and error reports are off here.
     New-Item -ItemType Directory $data | Out-Null
     foreach ($name in 'usage.json', 'error-reports.json') {
-        Set-Content -Encoding ascii -NoNewline (Join-Path $data $name) '{"off":true}'
+        [IO.File]::WriteAllText((Join-Path $data $name), '{"off":true}')
     }
     $log = Join-Path $env:RUNNER_TEMP 'ntfy-desktop-check.log'
     $running = Start-Process -FilePath $app -PassThru -RedirectStandardError $log
