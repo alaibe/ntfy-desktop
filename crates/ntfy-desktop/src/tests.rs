@@ -1,0 +1,195 @@
+use ntfy_core::config::{Auth, Config};
+use ntfy_core::connection::Status;
+use ntfy_core::history::History;
+use ntfy_core::message::Message;
+use rune::{Env, Runtime, TextEdit};
+
+use crate::state::{Page, SCENES, Ui, mute_choice};
+use crate::view::view;
+
+struct Harness {
+    rt: Runtime<Ui>,
+}
+
+impl Harness {
+    fn new(ui: Ui) -> Self {
+        let mut rt = Runtime::new(ui, view, crate::PANEL, Env::new(true, 1.0));
+        rt.frame(0.0);
+        Self { rt }
+    }
+
+    fn click(&mut self, key: &str) {
+        self.rt.click(key);
+    }
+
+    fn edit(&mut self, f: impl FnOnce(&mut Ui)) {
+        self.rt.update(|s, _| f(s));
+        self.rt.frame(0.5);
+    }
+}
+
+#[test]
+fn every_scene_draws() {
+    for (name, scene) in SCENES {
+        let mut ui = Ui::demo();
+        scene(&mut ui);
+        let harness = Harness::new(ui);
+        assert!(harness.rt.find("header").is_some(), "{name}");
+    }
+}
+
+#[test]
+fn subscribing_from_an_empty_app() {
+    let mut h = Harness::new(Ui::new(Config::default(), History::default(), None));
+    h.click("welcome-add");
+    assert_eq!(h.rt.state.page, Page::AddTopic);
+    h.edit(|s| {
+        s.topic_form.server = TextEdit::new("push.example.com");
+        s.topic_form.name = TextEdit::new("not valid");
+    });
+    h.click("subscribe");
+    assert!(h.rt.state.topic_form.error.is_some());
+    assert_eq!(h.rt.state.config.servers.len(), 0, "a refused topic adds no server");
+    h.click("random");
+    h.click("subscribe");
+    let s = &h.rt.state;
+    assert_eq!((s.config.servers.len(), s.config.topics.len()), (1, 1));
+    assert_eq!((s.page, s.filter), (Page::Feed, Some(s.config.topics[0].id)));
+    assert!(h.rt.find("draft").is_some());
+}
+
+#[test]
+fn reading_filtering_and_unsubscribing() {
+    let mut h = Harness::new(Ui::demo());
+    let (deploys, uptime) = (h.rt.state.config.topics[0].id, h.rt.state.config.topics[1].id);
+    assert_eq!(h.rt.state.history.unread(None), 2);
+    h.click(&format!("topic-{deploys}"));
+    assert_eq!(h.rt.state.filter, Some(deploys));
+    h.click("mark-read");
+    assert_eq!(h.rt.state.history.unread(None), 1, "only the topic shown is marked");
+    h.click("settings");
+    h.click(&format!("edit-{deploys}"));
+    assert_eq!(h.rt.state.page, Page::Topic(deploys));
+    h.click("unsubscribe");
+    let s = &h.rt.state;
+    assert_eq!((s.page, s.filter), (Page::Feed, None));
+    assert!(s.history.items().iter().all(|i| i.topic_id != deploys));
+    assert!(s.history.items().iter().any(|i| i.topic_id == uptime));
+}
+
+#[test]
+fn messages_arrive_once_and_only_for_known_topics() {
+    let mut h = Harness::new(Ui::demo());
+    let server = h.rt.state.config.topics[0].server_id;
+    let before = h.rt.state.history.items().len();
+    let message = |topic: &str| Message {
+        id: "new".into(),
+        time: ntfy_core::now(),
+        topic: topic.into(),
+        event: "message".into(),
+        ..Message::default()
+    };
+    h.edit(|s| {
+        s.receive(server, message("deploys"));
+        s.receive(server, message("deploys"));
+        s.receive(server, message("elsewhere"));
+    });
+    assert_eq!(h.rt.state.history.items().len(), before + 1);
+}
+
+#[test]
+fn a_subscribe_link_waits_for_the_user() {
+    let mut h = Harness::new(Ui::demo());
+    let topics = h.rt.state.config.topics.len();
+    h.edit(|s| s.open_link("ntfy://ntfy.sh/news"));
+    let s = &h.rt.state;
+    assert_eq!((s.page, s.topic_form.name.text.as_str()), (Page::AddTopic, "news"));
+    assert_eq!(s.config.topics.len(), topics);
+}
+
+#[test]
+fn unsafe_links_are_not_opened() {
+    let mut h = Harness::new(Ui::demo());
+    let server = h.rt.state.config.topics[0].server_id;
+    h.rt.update(|s, tx| {
+        s.receive(
+            server,
+            Message {
+                id: "evil".into(),
+                time: ntfy_core::now(),
+                topic: "deploys".into(),
+                click: Some("file:///Applications/Calculator.app".into()),
+                ..Message::default()
+            },
+        );
+        s.open_message(&format!("{server}-evil"), tx);
+    });
+    assert!(h.rt.state.flash.as_ref().is_some_and(|f| f.starts_with("Not opened")));
+}
+
+#[test]
+fn muting_and_snoozing() {
+    let mut h = Harness::new(Ui::demo());
+    let id = h.rt.state.config.topics[0].id;
+    for choice in 0..4 {
+        h.edit(|s| s.mute(id, choice));
+        let s = &h.rt.state;
+        assert_eq!(mute_choice(s.config.topic(id).unwrap(), ntfy_core::now()), choice);
+    }
+    h.click("snooze");
+    assert!(h.rt.state.is_snoozed());
+    h.click("snooze");
+    assert!(!h.rt.state.is_snoozed());
+}
+
+#[test]
+fn a_sign_in_needs_every_field() {
+    let mut h = Harness::new(Ui::demo());
+    let id = h.rt.state.config.servers[1].id;
+    h.edit(|s| {
+        s.edit_server(id);
+        s.server_form.auth = Auth::Basic;
+    });
+    h.click("save");
+    assert!(matches!(h.rt.state.server_form.result, Some(Err(_))));
+    assert_eq!(h.rt.state.config.servers[1].auth, Auth::None);
+    h.edit(|s| {
+        s.server_form.username = TextEdit::new("phil");
+        s.server_form.secret = TextEdit::new("mypass");
+    });
+    h.click("save");
+    let server = &h.rt.state.config.servers[1];
+    assert_eq!((server.auth, server.username.as_str()), (Auth::Basic, "phil"));
+}
+
+#[test]
+fn a_late_status_of_a_removed_server_is_ignored() {
+    let mut h = Harness::new(Ui::demo());
+    let id = h.rt.state.config.servers[0].id;
+    h.edit(|s| s.remove_server(id));
+    h.edit(|s| s.status_changed(id, Status::Connected));
+    assert!(!h.rt.state.status.contains_key(&id));
+}
+
+#[test]
+fn the_feed_shows_topics_and_messages() {
+    let h = Harness::new(Ui::demo());
+    let s = &h.rt.state;
+    for topic in &s.config.topics {
+        assert!(h.rt.find(&format!("topic-{}", topic.id)).is_some());
+    }
+    assert!(h.rt.find(&format!("message-{}", s.history.items()[0].key())).is_some());
+}
+
+#[test]
+fn a_single_topic_can_be_published_to_unfiltered() {
+    let mut ui = Ui::demo();
+    let only = ui.config.topics[2].id;
+    assert!(ui.publish_topic().is_none(), "with several, one must be picked");
+    ui.config.topics.drain(..2);
+    let mut h = Harness::new(ui);
+    assert_eq!(h.rt.state.publish_topic().map(|t| t.id), Some(only));
+    h.edit(|s| s.draft = TextEdit::new("hello"));
+    h.click("publish");
+    assert!(h.rt.state.draft.text.is_empty(), "sent");
+}

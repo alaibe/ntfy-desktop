@@ -1,0 +1,7 @@
+[bundle]
+package = "ntfy-desktop"
+bin = "ntfy-desktop"
+name = "ntfy desktop"
+id = "cc.laibe.ntfy-desktop"
+schemes = ["ntfy"]
+out_dir = "dist"

@@ -1,0 +1,19 @@
+[package]
+name = "ntfy-desktop"
+description = "Desktop client for ntfy"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ntfy-core = { path = "../ntfy-core" }
+reqwest = "0.13"
+rune = { workspace = true }
+rune-kit = { workspace = true }
+rune-notify = { workspace = true }
+tokio = { version = "1", features = ["rt-multi-thread", "time"] }
+uuid = "1"
+
+[lints]
+workspace = true
