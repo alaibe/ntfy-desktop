@@ -13,7 +13,8 @@ app, and everything the user does goes one way round it:
 - `views/`: one module per page, drawn from the state. `components/`: the pieces they share, which never change the
   state themselves.
 - `theme.rs`: colours, type and fonts. `services.rs`: disk, network, credentials and the panel's window. `tray.rs`: the
-  menu-bar item. `updates.rs`: the updater. `usage.rs` and `error_reports.rs`: what the developer is sent.
+  menu-bar item. `updates.rs`: the updater and Windows' setup. `feedback.rs`: the GitHub forms. `usage.rs`
+  and `error_reports.rs`: what the developer is sent.
 
 ## Checks
 
@@ -28,7 +29,8 @@ app, and everything the user does goes one way round it:
   git grep -lE '^#!.*(bash|/sh)' | xargs -n 1 bash -n
   ```
 
-- CI is Linux and never opens the app, so the macOS code is linted and tested only on this Mac.
+- CI lints and tests on Linux and Windows and never opens the app, so the macOS code is checked only on this Mac. A
+  release also installs, starts and removes the app on Windows (`scripts/check-setup.ps1`).
 - Look at a UI change: `cargo run -p ntfy-desktop -- --snap <file>.png --scene <scene>` draws one of the
   `SCENES` in `state/demo.rs` without a window. A new page gets a scene, which the tests then draw too.
 - Run the app with `NTFY_DESKTOP_DATA=<folder>`, so it never touches the real profile. macOS shows notifications only
@@ -57,6 +59,8 @@ app, and everything the user does goes one way round it:
   Before a UI change, read its `principles.md` and the component pages it touches.
 - `theme.rs` copies the values of the system's `tokens/tokens.css`: change a value there first.
 - JetBrains Mono for the interface, Inter for messages. Icons are Lucide (`icons.rs`).
+- `packaging/nfpm.yaml` describes the deb, rpm and Arch package. Rune loads its libraries when it starts, so their
+  dependencies are listed there by hand.
 - The tray icons are `assets/tray/*.svg`. After changing `assets/ntfy-desktop.svg` or `-flat.svg`, run
   `assets/generate.sh`.
 - `screenshots/panel.png` is the README's: `--snap screenshots/panel.png --scene feed` after a visible change.

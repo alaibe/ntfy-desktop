@@ -1,7 +1,7 @@
 # ntfy desktop
 
-A menu-bar client for [ntfy](https://ntfy.sh): your topics in one small panel under a bell, and each message as a native
-notification. It works with ntfy.sh and with servers you host, and starts with neither: your topics and messages go only
+A menu-bar client for [ntfy](https://ntfy.sh), for macOS, Windows and Linux: your topics in one small panel under a
+bell, and each message as a native notification. It works with ntfy.sh and with servers you host, and starts with neither: your topics and messages go only
 to the servers you add. Free and open source, written in Rust with [Rune](https://github.com/anomalyco/rune), and inspired by
 [ntfy-macos](https://github.com/cmer/ntfy-macos).
 
@@ -14,27 +14,35 @@ to the servers you add. Free and open source, written in Rust with [Rune](https:
 
 ## Install
 
-On macOS 13 or later, Apple silicon or Intel:
+**macOS 13 or later**, Apple silicon or Intel:
 
 ```bash
 brew install --cask alaibe/tap/ntfy-desktop
 ```
 
 Or [download the disk image](https://ntfy-desktop.laibe.cc/download). The app is signed but not notarized yet, so macOS
-refuses to open it the first time: go to System Settings › Privacy & Security and click Open Anyway. The
-[guide](https://ntfy-desktop.laibe.cc/guide) covers the rest.
+refuses to open it the first time: go to System Settings › Privacy & Security and click Open Anyway.
 
-There is no Linux or Windows release: the app runs on Linux, where only a container has tested it, and compiles for
-Windows, where nobody has run it.
+**Windows 10 or later**, 64-bit: [download the installer](https://ntfy-desktop.laibe.cc/download). It installs for your
+account only, and has no Windows signature: if SmartScreen stops it, click More info, then Run anyway.
+
+**Linux**, x86_64 or arm64, with glibc 2.31 or later and a system tray (GNOME needs an extension for one):
+[download](https://ntfy-desktop.laibe.cc/download) the AppImage, deb, rpm, Arch package or `.tar.gz`.
+
+The [guide](https://ntfy-desktop.laibe.cc/guide) covers the rest.
 
 ## Usage
 
 Click the bell, then `+` to add a topic: the page suggests `https://ntfy.sh`, the public server, and takes any other
 address. A server leaves the list with its last topic, unless it has a sign-in; then remove it in Settings.
 
-`N` adds a topic, `⌘,` opens Settings, and `Esc` goes back, then closes the panel.
+`N` adds a topic, `⌘,` (`Ctrl+,` on Windows and Linux) opens Settings, and `Esc` goes back, then closes the panel.
 
-On macOS, settings and messages are in `~/Library/Application Support/cc.laibe.ntfy-desktop`.
+Settings and messages are in `~/Library/Application Support/cc.laibe.ntfy-desktop` on macOS,
+`%APPDATA%\cc.laibe.ntfy-desktop` on Windows and `~/.local/share/ntfy-desktop` on Linux.
+
+To report a problem or suggest a feature, use the buttons at the end of Settings, or
+[open an issue](https://github.com/alaibe/ntfy-desktop/issues/new/choose).
 
 ## Privacy
 
@@ -46,7 +54,8 @@ read:
 - **Error reports**, to errors.laibe.cc: the file and line where the app failed, its version, and the system's name,
   version and processor type. Never the error's message.
 
-They also ask GitHub for the newest version once a day.
+They also ask GitHub for the newest version once a day. The feedback buttons open a GitHub form in your browser, with the
+app's version and the system's name in its address.
 
 ## Development
 
@@ -71,11 +80,17 @@ rune bundle --icon assets/icon.icns --category public.app-category.utilities --s
 The app lands in `dist/`, signed ad hoc. `scripts/package-macos.sh` makes what a release ships: the universal app, its
 DMG and its update zip. It needs `rustup target add aarch64-apple-darwin x86_64-apple-darwin`.
 
+`scripts/package-linux.sh` makes every Linux file, for both processors, on x86_64 Linux with cmake; it downloads its
+other tools. On Windows, `rune bundle --icon assets/icon.ico --format win-zip,win-setup` after a release build makes the
+installer.
+
 ### Updates
 
-On macOS the app looks at the newest GitHub release a minute after launch and then every day. It downloads a new version
+The app looks at the newest GitHub release a minute after launch and then every day. It downloads a new version
 in the background and installs it when you choose "Restart to update" in the tray menu or Settings. An update must be
-signed with the key whose public half is `crates/ntfy-desktop/update-key.pub`, and by the same Apple team. While that
+signed with the key whose public half is `crates/ntfy-desktop/update-key.pub`, and on macOS by the same Apple team. A
+deb or rpm opens the new package's download instead, and the Arch package, the `.tar.gz` and a copy unpacked from the
+Windows zip don't update. While that
 file is empty, and in debug builds, the app never checks; `NTFY_DESKTOP_UPDATE_FEED` and `NTFY_DESKTOP_UPDATE_KEY` point
 a debug build at a test feed.
 
@@ -83,8 +98,8 @@ a debug build at a test feed.
 
 `.forgejo/workflows/nightly.yml` tags `v<version>` every morning when main has changed the app since the last release,
 moving the patch version first if that tag exists. For another version, set it in `Cargo.toml`, run `cargo check` so
-`Cargo.lock` follows, and push the commit and its tag. The tag starts `release.yml`, which publishes the DMG, the update
-zip and `latest.json` on GitHub, then moves the Homebrew cask. Run by hand, `release.yml` stops at a draft.
+`Cargo.lock` follows, and push the commit and its tag. The tag starts `release.yml`, which publishes the files
+for each system, `SHA256SUMS` and `latest.json` (the updater's list) on GitHub, then moves the Homebrew cask. Run by hand, `release.yml` stops at a draft.
 
 A release needs three things in place:
 

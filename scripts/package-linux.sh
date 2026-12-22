@@ -61,10 +61,13 @@ for arch in "$@"; do
         x86_64) export ARCH=amd64 ;;
         aarch64) export ARCH=arm64 ;;
     esac
-    TREE=$(find dist -maxdepth 1 -type d -name "*-linux-$arch")
-    export TREE
+    export TREE=dist/ntfy-desktop-linux-$arch
     for packager in deb rpm archlinux; do
         nfpm package --config packaging/nfpm.yaml --packager "$packager" --target dist/
+    done
+    # Rune leaves the version out.
+    for kind in AppImage tar.gz; do
+        mv "$TREE.$kind" "dist/ntfy-desktop-$VERSION-linux-$arch.$kind"
     done
 done
 ls -l dist

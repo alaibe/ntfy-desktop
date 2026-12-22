@@ -14,6 +14,7 @@ contents:
   - src: ${TREE}/usr
     dst: /usr
     type: tree
+    expand: true
   - src: LICENSE
     dst: /usr/share/licenses/ntfy-desktop/LICENSE
     packager: rpm

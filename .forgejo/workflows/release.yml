@@ -320,6 +320,10 @@ jobs:
           "$CARGO_TARGET_DIR/tools/bin/rune" bundle --target x86_64-pc-windows-msvc \
             --bin-path "$CARGO_TARGET_DIR/x86_64-pc-windows-msvc/release/ntfy-desktop.exe" \
             --icon assets/icon.ico --publisher "Anthony Laibe" --format win-zip,win-setup
+          # Rune leaves the version out.
+          for file in windows-x86_64-setup.exe windows-x86_64.zip; do
+            mv "dist/ntfy-desktop-$file" "dist/ntfy-desktop-$VERSION-$file"
+          done
           ls -l dist
 
       - name: Setup installs and removes the app
