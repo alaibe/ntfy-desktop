@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod cli;
 mod commands;
 mod components;
 mod error_reports;
@@ -35,6 +36,10 @@ pub const PANEL: (f32, f32) = (380.0, 560.0);
 
 fn main() {
     updates::apply_if_asked();
+    // Before the single-instance check: the app is usually running.
+    if let Some(code) = cli::run() {
+        std::process::exit(code);
+    }
     let headless = rune::is_headless();
     rune::set_app_id(APP_ID);
     rune::url_schemes(["ntfy"]);

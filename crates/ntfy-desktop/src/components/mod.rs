@@ -15,5 +15,5 @@ pub use empty::empty;
 pub use form::{input, outcome};
 pub use layout::{header, page, scroller, section, setting};
 pub use marks::{dot, label, lit, note, rule, status_tag, tag};
-pub use message::message;
+pub use message::{age, message};
 pub use topic_chips::topic_chips;

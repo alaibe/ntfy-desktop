@@ -12,6 +12,8 @@ app, and everything the user does goes one way round it:
   notifications call it directly.
 - `views/`: one module per page, drawn from the state. `components/`: the pieces they share, which never change the
   state themselves.
+- `cli.rs`: the commands for a terminal, which run without the UI. They never write the settings or the history, which a
+  running app would overwrite: `subscribe` leaves the app a request file, which `Services::watch_requests` finds.
 - `theme.rs`: colours, type and fonts. `services.rs`: disk, network, credentials and the panel's window. `tray.rs`: the
   menu-bar item. `updates.rs`: the updater and Windows' setup. `feedback.rs`: the GitHub forms. `usage.rs`
   and `error_reports.rs`: what the developer is sent.

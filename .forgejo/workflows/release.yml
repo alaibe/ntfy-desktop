@@ -446,6 +446,7 @@ jobs:
             depends_on macos: :ventura
 
             app "ntfy desktop.app"
+            binary "#{appdir}/ntfy desktop.app/Contents/MacOS/ntfy-desktop"
 
             zap trash: "~/Library/Application Support/cc.laibe.ntfy-desktop"
           end

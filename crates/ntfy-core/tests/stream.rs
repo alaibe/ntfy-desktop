@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use ntfy_core::client::{self, Login};
+use ntfy_core::client::{self, Login, Outgoing};
 use ntfy_core::connection::{Connections, Events, Status, Subscription, stream_client};
 use ntfy_core::message::{Action, Message};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -201,9 +201,19 @@ async fn publishes_with_credentials_but_actions_go_without() {
         requests
     };
     let calls = async {
-        client::publish(&http, &base, "t", "hi".into(), Some(&login))
-            .await
-            .unwrap();
+        let message = Outgoing {
+            text: "hi".into(),
+            title: Some("Déployé ✅".into()),
+            priority: Some(4),
+            tags: Some("tada,ci".into()),
+        };
+        client::publish(&http, &base, "t", message, Some(&login)).await.unwrap();
+        let broken = Outgoing {
+            title: Some("two\nlines".into()),
+            ..Outgoing::default()
+        };
+        let refused = client::publish(&http, &base, "t", broken, None).await;
+        assert_eq!(refused, Err(client::Error::InvalidHeader));
         client::perform(&http, &action).await.unwrap();
     };
     let (requests, ()) = tokio::join!(server, calls);
@@ -212,6 +222,9 @@ async fn publishes_with_credentials_but_actions_go_without() {
         "{}",
         requests[0]
     );
+    for header in ["x-title: déployé ✅", "x-priority: 4", "x-tags: tada,ci"] {
+        assert!(requests[0].contains(header), "{}", requests[0]);
+    }
     assert!(
         requests[1].starts_with("put /hook ") && requests[1].contains("x-a: 1"),
         "{}",

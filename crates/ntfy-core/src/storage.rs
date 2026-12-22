@@ -2,9 +2,20 @@ use std::path::{Path, PathBuf};
 use std::{fs, io};
 
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
 use crate::config::Config;
 use crate::history::History;
+
+const REQUEST_PREFIX: &str = "subscribe-";
+
+/// A topic the command line asks the app to subscribe to: only the app writes the settings.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SubscribeRequest {
+    pub server: String,
+    pub topic: String,
+}
 
 /// JSON files in the app's data folder.
 #[derive(Clone, Debug)]
@@ -34,6 +45,24 @@ impl Storage {
 
     pub fn save_history(&self, history: &History) -> io::Result<()> {
         self.save("history.json", &serde_json::to_vec(history)?)
+    }
+
+    /// Returns the request's file, which is gone once the app has the topic.
+    pub fn save_request(&self, request: &SubscribeRequest) -> io::Result<PathBuf> {
+        let name = format!("{REQUEST_PREFIX}{}.json", Uuid::new_v4());
+        self.save(&name, &serde_json::to_vec(request)?)?;
+        Ok(self.dir.join(name))
+    }
+
+    pub fn load_requests(&self) -> Vec<(PathBuf, SubscribeRequest)> {
+        let files = fs::read_dir(&self.dir).into_iter().flatten().flatten();
+        files
+            .filter_map(|file| {
+                let name = file.file_name().into_string().ok()?;
+                let asked = name.starts_with(REQUEST_PREFIX) && name.ends_with(".json");
+                asked.then(|| self.load(&name)).flatten().map(|r| (file.path(), r))
+            })
+            .collect()
     }
 
     fn load<T: DeserializeOwned>(&self, name: &str) -> Option<T> {
@@ -82,6 +111,22 @@ fn write_private(path: &Path, bytes: &[u8]) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_request_waits_until_its_file_is_removed() {
+        let dir = std::env::temp_dir().join(format!("ntfy-core-{}", Uuid::new_v4()));
+        let storage = Storage::new(&dir).unwrap();
+        storage.save_config(&Config::default()).unwrap();
+        let request = SubscribeRequest {
+            server: "https://ntfy.sh".into(),
+            topic: "news".into(),
+        };
+        let file = storage.save_request(&request).unwrap();
+        assert_eq!(storage.load_requests(), [(file.clone(), request)]);
+        fs::remove_file(file).unwrap();
+        assert!(storage.load_requests().is_empty());
+        fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn round_trips_and_sets_a_broken_file_aside() {

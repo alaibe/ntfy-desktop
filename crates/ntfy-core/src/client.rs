@@ -2,6 +2,7 @@
 
 use std::time::Duration;
 
+use reqwest::header::HeaderValue;
 use reqwest::{Client, Method, RequestBuilder, Response};
 use serde::Deserialize;
 
@@ -36,6 +37,7 @@ pub enum Error {
     Http { status: u16, message: Option<String> },
     Network(String),
     InvalidAction,
+    InvalidHeader,
 }
 
 impl std::fmt::Display for Error {
@@ -54,6 +56,7 @@ impl std::fmt::Display for Error {
             Self::Http { status, message: None } => write!(f, "The server answered HTTP {status}."),
             Self::Network(message) => f.write_str(message),
             Self::InvalidAction => f.write_str("The action has no valid address."),
+            Self::InvalidHeader => f.write_str("The title and tags must each fit on one line."),
         }
     }
 }
@@ -110,14 +113,37 @@ pub(crate) fn authorized(request: RequestBuilder, login: Option<&Login>) -> Requ
     }
 }
 
+/// A message to publish.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Outgoing {
+    pub text: String,
+    pub title: Option<String>,
+    /// 1 to 5.
+    pub priority: Option<u8>,
+    pub tags: Option<String>,
+}
+
 pub async fn publish(
     client: &Client,
     base: &str,
     topic: &str,
-    text: String,
+    message: Outgoing,
     login: Option<&Login>,
 ) -> Result<(), Error> {
-    let request = client.post(format!("{base}/{topic}")).timeout(TIMEOUT).body(text);
+    let mut request = client.post(format!("{base}/{topic}")).timeout(TIMEOUT);
+    let priority = message.priority.map(|p| p.to_string());
+    for (name, value) in [
+        ("X-Title", message.title),
+        ("X-Priority", priority),
+        ("X-Tags", message.tags),
+    ] {
+        if let Some(value) = value {
+            // From bytes: ntfy reads UTF-8 here, which reqwest refuses in a string.
+            let value = HeaderValue::from_bytes(value.as_bytes()).map_err(|_| Error::InvalidHeader)?;
+            request = request.header(name, value);
+        }
+    }
+    let request = request.body(message.text);
     check(authorized(request, login).send().await?).await.map(drop)
 }
 

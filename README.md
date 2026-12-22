@@ -11,6 +11,7 @@ to the servers you add. Free and open source, written in Rust with [Rune](https:
 - Notifications with ntfy's action buttons, a minimum priority and mute per topic, and a snooze for everything
 - A local message history with unread counts, and a box to publish from
 - `ntfy://server/topic` links open the "Add topic" page filled in
+- A command line to publish, read messages and add topics from a terminal or a script
 
 ## Install
 
@@ -37,6 +38,26 @@ Click the bell, then `+` to add a topic: the page suggests `https://ntfy.sh`, th
 address. A server leaves the list with its last topic, unless it has a sign-in; then remove it in Settings.
 
 `N` adds a topic, `⌘,` (`Ctrl+,` on Windows and Linux) opens Settings, and `Esc` goes back, then closes the panel.
+
+### Command line
+
+```bash
+ntfy-desktop topics                                          # the topics the app has
+ntfy-desktop publish builds "Build finished" --title CI --priority 4 --tags tada
+make 2>&1 | tail -n 5 | ntfy-desktop publish ntfy.sh/builds  # the text from a pipe, the server when several have the topic
+ntfy-desktop messages builds --since 2h --unread             # what arrived; --json for scripts
+ntfy-desktop subscribe ntfy.sh/my-topic                      # adds a topic to the app
+```
+
+`publish` sends to a topic you added, with its server's saved sign-in, whether or not the app is running. `messages`
+shows what the app has received and leaves it unread. `subscribe` is done by the app, at its next start if it isn't
+running.
+
+A command exits with 0 when it worked, 1 when it failed and 2 for wrong arguments. On macOS the command is
+`/Applications/ntfy desktop.app/Contents/MacOS/ntfy-desktop`, which Homebrew also puts on your `PATH`. On Windows a
+terminal shows its output and waits for it to end only through a pipe: `ntfy-desktop topics | more`.
+
+### Files
 
 Settings and messages are in `~/Library/Application Support/cc.laibe.ntfy-desktop` on macOS,
 `%APPDATA%\cc.laibe.ntfy-desktop` on Windows and `~/.local/share/ntfy-desktop` on Linux.

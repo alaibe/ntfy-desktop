@@ -111,6 +111,31 @@ impl Config {
         self.topics.iter_mut().find(|t| t.id == id)
     }
 
+    /// The topic called `builds`, or `ntfy.sh/builds` when several servers have one.
+    pub fn find_topic(&self, query: &str) -> Result<(&Server, &Topic), String> {
+        let (server, name) = query
+            .rsplit_once('/')
+            .map_or((None, query), |(server, name)| (Some(server), name));
+        let found = self
+            .topics
+            .iter()
+            .filter(|t| t.name == name)
+            .filter_map(|t| Some((self.server(t.server_id)?, t)))
+            .filter(|(s, _)| server.is_none_or(|server| server == s.name() || server == s.base_url))
+            .collect::<Vec<_>>();
+        match found.as_slice() {
+            [] => Err(format!("No topic called {query} in the app")),
+            [only] => Ok(*only),
+            several => {
+                let names = several.iter().map(|(s, t)| format!("{}/{}", s.base_url, t.name));
+                Err(format!(
+                    "Several topics are called {query}: use {}",
+                    names.collect::<Vec<_>>().join(" or ")
+                ))
+            }
+        }
+    }
+
     pub fn is_snoozed(&self, now: i64) -> bool {
         self.snoozed_until.is_some_and(|until| until > now)
     }
@@ -211,6 +236,28 @@ mod tests {
         assert_eq!(c.servers.iter().map(|s| s.id).collect::<Vec<_>>(), [own]);
         c.set_sign_in(own, Auth::None, "");
         assert!(c.servers.is_empty());
+    }
+
+    #[test]
+    fn a_topic_is_found_by_name_and_by_server_when_several_share_it() {
+        let mut c = Config::default();
+        let ids = [
+            ("ntfy.sh", "builds"),
+            ("http://10.0.0.5:8080/ntfy", "builds"),
+            ("ntfy.sh", "news"),
+        ]
+        .map(|(url, name)| c.subscribe(url, name, 0).unwrap());
+        let find = |query| c.find_topic(query).map(|(_, t)| t.id);
+        assert_eq!(find("news"), Ok(ids[2]));
+        assert_eq!(find("ntfy.sh/builds"), Ok(ids[0]));
+        assert_eq!(find("10.0.0.5:8080/ntfy/builds"), Ok(ids[1]));
+        assert_eq!(find("http://10.0.0.5:8080/ntfy/builds"), Ok(ids[1]));
+        assert!(
+            find("builds")
+                .unwrap_err()
+                .contains("https://ntfy.sh/builds or http://")
+        );
+        assert!(find("other").is_err() && find("example.com/news").is_err());
     }
 
     #[test]

@@ -125,6 +125,7 @@ impl Ui {
     pub fn start(&mut self) {
         let Some(services) = &self.services else { return };
         services.install_tray();
+        services.watch_requests();
         if self.config.topics.is_empty() {
             // macOS places a new menu-bar icon a moment after it is made.
             services.after(Duration::from_millis(400), |s| s.open_panel(None));

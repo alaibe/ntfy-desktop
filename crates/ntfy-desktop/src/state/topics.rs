@@ -1,6 +1,9 @@
 //! Topics: subscribing, muting and leaving.
 
+use std::path::PathBuf;
+
 use ntfy_core::config::{DEFAULT_SERVER, FOREVER, Topic};
+use ntfy_core::storage::SubscribeRequest;
 use ntfy_core::{api, now};
 use rune::TextEdit;
 use uuid::Uuid;
@@ -56,6 +59,19 @@ impl Ui {
             }
             Err(err) => self.topic_form.error = Some(err.to_owned()),
         }
+    }
+
+    /// Subscribes to what the command line asked for, without leaving the page the user is on.
+    pub fn subscribe_requested(&mut self, requests: Vec<(PathBuf, SubscribeRequest)>) {
+        for (file, request) in requests {
+            match self.config.subscribe(&request.server, &request.topic, now()) {
+                Ok(_) => self.config_changed(),
+                Err(err) => self.show_flash(format!("Not subscribed: {err}")),
+            }
+            // Last: its absence tells the command line the topic is saved.
+            let _ = std::fs::remove_file(file);
+        }
+        self.sync_connections();
     }
 
     pub fn show_topic(&mut self, id: Uuid) {

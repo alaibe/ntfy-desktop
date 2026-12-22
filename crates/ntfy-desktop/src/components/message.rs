@@ -9,7 +9,7 @@ use crate::icons;
 use crate::theme::{self, Look};
 
 /// "now", "4m", "3h" or "2d".
-fn age(seconds: i64) -> String {
+pub fn age(seconds: i64) -> String {
     match seconds {
         ..60 => "now".into(),
         60..3600 => format!("{}m", seconds / 60),

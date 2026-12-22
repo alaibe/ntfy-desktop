@@ -1,6 +1,6 @@
 //! Messages: received, notified, read, acted on and published.
 
-use ntfy_core::client;
+use ntfy_core::client::{self, Outgoing};
 use ntfy_core::config::Topic;
 use ntfy_core::delivery::{self, Decision};
 use ntfy_core::history::Item;
@@ -143,7 +143,10 @@ impl Ui {
         self.draft = TextEdit::new("");
         let Some(services) = &self.services else { return };
         let http = services.http.clone();
-        let sent = text.clone();
+        let sent = Outgoing {
+            text: text.clone(),
+            ..Outgoing::default()
+        };
         let work = async move { client::publish(&http, &base, &name, sent, login.as_ref()).await };
         services.run(work, move |s, result| {
             if let Err(err) = result {

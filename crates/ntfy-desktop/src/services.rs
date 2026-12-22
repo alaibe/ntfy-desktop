@@ -19,6 +19,9 @@ use crate::updates::Updates;
 use crate::usage::Usage;
 use crate::{APP_ID, PANEL, tray};
 
+/// How often the app looks for what the command line asks of it.
+pub const REQUESTS_EVERY: Duration = Duration::from_secs(2);
+
 pub type TraySlot = Arc<Mutex<Option<Tray>>>;
 
 pub struct Services {
@@ -159,6 +162,20 @@ impl Services {
         self.runtime.spawn_blocking(move || {
             let result = work();
             handle.update(move |s: &mut Ui, _| done(s, result));
+        });
+    }
+
+    /// Hands the state what the command line asks for, now and from then on.
+    pub fn watch_requests(&self) {
+        let (handle, storage) = (self.handle.clone(), self.storage.clone());
+        self.runtime.spawn(async move {
+            loop {
+                let requests = storage.load_requests();
+                if !requests.is_empty() {
+                    handle.update(move |s: &mut Ui, _| s.subscribe_requested(requests));
+                }
+                tokio::time::sleep(REQUESTS_EVERY).await;
+            }
         });
     }
 

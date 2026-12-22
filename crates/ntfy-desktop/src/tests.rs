@@ -2,6 +2,7 @@ use ntfy_core::config::{Auth, Config};
 use ntfy_core::connection::Status;
 use ntfy_core::history::History;
 use ntfy_core::message::Message;
+use ntfy_core::storage::{Storage, SubscribeRequest};
 use rune::{Env, Runtime, TextEdit};
 
 use crate::commands::Command;
@@ -129,6 +130,25 @@ fn a_subscribe_link_waits_for_the_user() {
     let s = &h.rt.state;
     assert_eq!((s.page, s.topic_form.name.text.as_str()), (Page::AddTopic, "news"));
     assert_eq!(s.config.topics.len(), topics);
+}
+
+#[test]
+fn a_command_line_request_subscribes_in_place() {
+    let scratch = Scratch::new("subscribe");
+    let storage = Storage::new(&scratch.0).unwrap();
+    let request = SubscribeRequest {
+        server: "https://ntfy.sh".into(),
+        topic: "news".into(),
+    };
+    storage.save_request(&request).unwrap();
+    let mut h = Harness::new(Ui::demo());
+    h.run(Command::ShowSettings);
+    let page = h.rt.state.page;
+    h.edit(|s| s.subscribe_requested(storage.load_requests()));
+    let s = &h.rt.state;
+    assert!(s.config.find_topic("ntfy.sh/news").is_ok());
+    assert_eq!(s.page, page);
+    assert!(storage.load_requests().is_empty());
 }
 
 #[test]
