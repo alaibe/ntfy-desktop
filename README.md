@@ -1,8 +1,8 @@
 # ntfy desktop
 
 A menu-bar client for [ntfy](https://ntfy.sh): your topics in one small panel under a bell, and each message as a native
-notification. It works with ntfy.sh and with servers you host, and starts with neither: it contacts only the servers you
-add. Free and open source, written in Rust with [Rune](https://github.com/anomalyco/rune), and inspired by
+notification. It works with ntfy.sh and with servers you host, and starts with neither: your topics and messages go only
+to the servers you add. Free and open source, written in Rust with [Rune](https://github.com/anomalyco/rune), and inspired by
 [ntfy-macos](https://github.com/cmer/ntfy-macos).
 
 <img src="screenshots/panel.png" width="380" alt="The panel: messages from three topics, two of them unread, one with action buttons">
@@ -26,6 +26,19 @@ address. A server leaves the list with its last topic, unless it has a sign-in; 
 `N` adds a topic, `⌘,` opens Settings, and `Esc` goes back, then closes the panel.
 
 On macOS, settings and messages are in `~/Library/Application Support/cc.laibe.ntfy-desktop`.
+
+## Privacy
+
+Released builds send the developer two things, each with its own switch in Settings and never anything you write or
+read:
+
+- **Usage statistics**, to stats.laibe.cc: which of the panel's pages you open ("Feed", "Topic", never its name), the
+  display's size, the app's version and the system's name, under a random id that changes every month.
+- **Error reports**, to errors.laibe.cc: the file and line where the app failed, its version, and the system's name,
+  version and processor type. Never the error's message.
+
+They also ask GitHub for the newest version once a day. Neither statistics nor reports are set up yet, so no build sends
+them today.
 
 ## Development
 
@@ -65,7 +78,9 @@ moving the patch version first if that tag exists. For another version, set it i
 `Cargo.lock` follows, and push the commit and its tag. The tag starts `release.yml`, which publishes the DMG, the update
 zip and `latest.json` on GitHub, then moves the Homebrew cask. Run by hand, `release.yml` stops at a draft.
 
-Neither releases anything until the update key exists:
+Before the first release, set `WEBSITE` in `usage.rs` to the app's Umami website, and `ENDPOINT` and `KEY` in
+`error_reports.rs` to its GlitchTip project: while they are empty, builds send neither and Settings hides both switches.
+Nothing is released at all until the update key exists:
 
 1. `rune-update-sign keygen --out <file>` (from Rune's `rune-update`, feature `manifest-sign`) makes it. Keep a copy of
    the file: without it, installed apps can't be updated.

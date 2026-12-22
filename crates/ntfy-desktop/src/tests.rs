@@ -9,6 +9,23 @@ use crate::state::{Page, SCENES, Ui, mute_choice};
 use crate::updates::View;
 use crate::views::view;
 
+/// An empty folder of a test's own, removed when it ends.
+pub struct Scratch(pub std::path::PathBuf);
+
+impl Scratch {
+    pub fn new(test: &str) -> Self {
+        let dir = std::env::temp_dir().join(format!("ntfy-desktop-{test}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("a temporary folder");
+        Self(dir)
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
 struct Harness {
     rt: Runtime<Ui>,
 }

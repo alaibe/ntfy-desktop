@@ -37,6 +37,30 @@ impl Ui {
         }
     }
 
+    pub fn toggle_usage(&mut self) {
+        let Some(usage) = self.services.as_ref().and_then(|s| s.usage.as_ref()) else {
+            return;
+        };
+        let result = usage.set_enabled(!usage.is_enabled());
+        self.usage = Some(usage.is_enabled());
+        self.choice_saved(result);
+    }
+
+    pub fn toggle_error_reports(&mut self) {
+        let Some(reports) = self.services.as_ref().and_then(|s| s.error_reports.as_ref()) else {
+            return;
+        };
+        let result = reports.set_enabled(!reports.is_enabled());
+        self.error_reports = Some(reports.is_enabled());
+        self.choice_saved(result);
+    }
+
+    fn choice_saved(&mut self, result: std::io::Result<()>) {
+        if let Err(err) = result {
+            self.show_flash(format!("Can't save: {err}"));
+        }
+    }
+
     pub fn check_for_updates(&mut self) {
         if let Some(updates) = self.services.as_mut().and_then(|s| s.updates.as_mut()) {
             updates.check();

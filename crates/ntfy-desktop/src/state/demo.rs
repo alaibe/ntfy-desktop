@@ -115,6 +115,7 @@ impl Ui {
             history.mark_read(&key);
         }
         let mut ui = Self::new(config, history, None);
+        (ui.usage, ui.error_reports) = (Some(true), Some(true));
         ui.status = HashMap::from([(public, Status::Connected), (own, Status::Connected)]);
         ui
     }

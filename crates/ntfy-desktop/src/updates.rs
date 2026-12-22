@@ -29,7 +29,7 @@ fn source() -> Option<(String, [u8; 32])> {
     let (feed, key) = if cfg!(debug_assertions) {
         let var = |name| std::env::var(name).ok();
         (var("NTFY_DESKTOP_UPDATE_FEED")?, var("NTFY_DESKTOP_UPDATE_KEY")?)
-    } else if std::env::var_os("NTFY_DESKTOP_DATA").is_some() {
+    } else if !crate::is_released() {
         return None;
     } else {
         (FEED.to_owned(), KEY.to_owned())

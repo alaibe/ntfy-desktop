@@ -2,6 +2,7 @@
 
 mod commands;
 mod components;
+mod error_reports;
 mod icons;
 mod services;
 mod state;
@@ -10,6 +11,7 @@ mod tests;
 mod theme;
 mod tray;
 mod updates;
+mod usage;
 mod views;
 
 use std::path::PathBuf;
@@ -19,9 +21,11 @@ use ntfy_core::storage::Storage;
 use rune::{App, AppSpec, PowerEvent, WindowOptions};
 use rune_notify::Identity;
 
+use error_reports::ErrorReports;
 use services::Services;
 use state::Ui;
 use updates::Updates;
+use usage::Usage;
 
 pub const APP_ID: &str = "cc.laibe.ntfy-desktop";
 pub const APP_NAME: &str = "ntfy desktop";
@@ -77,6 +81,8 @@ fn main() {
             std::process::exit(1);
         }
     };
+    let usage = Usage::start(&data_dir());
+    let error_reports = ErrorReports::start(&data_dir());
     let config = storage.load_config();
     let history = storage.load_history();
     // It lives in the menu bar: `start` opens the panel only when there is nothing to listen to yet.
@@ -93,7 +99,14 @@ fn main() {
 
     let tray = Arc::new(Mutex::new(None));
     let updates = Updates::start(&handle, &data_dir());
-    let services = Services::new(handle.clone(), storage, Arc::clone(&tray), updates);
+    let services = Services::new(
+        handle.clone(),
+        storage,
+        Arc::clone(&tray),
+        updates,
+        usage,
+        error_reports,
+    );
     // `on_ready` waits for a first window, which a quiet start doesn't open, so begin from the event loop instead.
     handle.update(|s: &mut Ui, _| s.start());
 
@@ -113,6 +126,11 @@ fn main() {
         .on_quit(|s: &mut Ui, _| s.save_now())
         .run();
     drop(tray.lock().unwrap_or_else(|e| e.into_inner()).take());
+}
+
+/// Only a release on its real profile updates itself, counts its use or reports its errors.
+fn is_released() -> bool {
+    !cfg!(debug_assertions) && std::env::var_os("NTFY_DESKTOP_DATA").is_none()
 }
 
 /// `NTFY_DESKTOP_DATA` runs a second profile, for development.

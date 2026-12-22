@@ -45,6 +45,8 @@ pub enum Command {
     ShowSettings,
     ToggleSnooze,
     ToggleLoginItem,
+    ToggleUsage,
+    ToggleErrorReports,
     CheckForUpdates,
     InstallUpdate,
 }
@@ -86,9 +88,12 @@ impl Ui {
             Command::ShowSettings => self.show_settings(),
             Command::ToggleSnooze => self.toggle_snooze(),
             Command::ToggleLoginItem => self.toggle_login_item(),
+            Command::ToggleUsage => self.toggle_usage(),
+            Command::ToggleErrorReports => self.toggle_error_reports(),
             Command::CheckForUpdates => self.check_for_updates(),
             Command::InstallUpdate => self.install_update(),
         }
+        self.page_shown();
     }
 }
 

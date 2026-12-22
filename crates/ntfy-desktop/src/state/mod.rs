@@ -23,6 +23,7 @@ use uuid::Uuid;
 use crate::services::{Services, read_secrets};
 use crate::tray::Summary;
 use crate::updates::View;
+use crate::usage::Tracker;
 
 pub use demo::SCENES;
 pub use topics::{MUTE_CHOICES, PRIORITIES, mute_choice};
@@ -73,6 +74,10 @@ pub struct Ui {
     /// How far the updater is; `Disabled` in a build that doesn't update itself.
     pub update: View,
     pub login_item: Option<LoginItemStatus>,
+    /// Whether usage statistics and error reports are on; None in a build that sends none.
+    pub usage: Option<bool>,
+    pub error_reports: Option<bool>,
+    tracker: Tracker,
     /// Short-lived feedback under the feed.
     pub flash: Option<String>,
     flash_count: u64,
@@ -101,6 +106,11 @@ impl Ui {
             server_form: ServerForm::default(),
             update: View::Disabled,
             login_item: None,
+            usage: services.as_ref().and_then(|s| Some(s.usage.as_ref()?.is_enabled())),
+            error_reports: services
+                .as_ref()
+                .and_then(|s| Some(s.error_reports.as_ref()?.is_enabled())),
+            tracker: Tracker::new(),
             flash: None,
             flash_count: 0,
             secrets: HashMap::new(),

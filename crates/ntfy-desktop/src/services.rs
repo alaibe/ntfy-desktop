@@ -13,8 +13,10 @@ use rune::{AppHandle, Tray};
 use tokio::runtime::Runtime;
 use uuid::Uuid;
 
+use crate::error_reports::ErrorReports;
 use crate::state::Ui;
 use crate::updates::Updates;
+use crate::usage::Usage;
 use crate::{APP_ID, PANEL, tray};
 
 pub type TraySlot = Arc<Mutex<Option<Tray>>>;
@@ -25,6 +27,8 @@ pub struct Services {
     pub connections: Connections,
     pub http: reqwest::Client,
     pub updates: Option<Updates>,
+    pub usage: Option<Usage>,
+    pub error_reports: Option<Arc<ErrorReports>>,
     tray: TraySlot,
     tray_says: Cell<Option<tray::Summary>>,
     runtime: Runtime,
@@ -43,7 +47,14 @@ impl Events for Sink {
 }
 
 impl Services {
-    pub fn new(handle: AppHandle<Ui>, storage: Storage, tray: TraySlot, updates: Option<Updates>) -> Self {
+    pub fn new(
+        handle: AppHandle<Ui>,
+        storage: Storage,
+        tray: TraySlot,
+        updates: Option<Updates>,
+        usage: Option<Usage>,
+        error_reports: Option<Arc<ErrorReports>>,
+    ) -> Self {
         let mut builder = tokio::runtime::Builder::new_multi_thread();
         let runtime = builder
             .worker_threads(2)
@@ -58,6 +69,8 @@ impl Services {
             connections,
             http: reqwest::Client::new(),
             updates,
+            usage,
+            error_reports,
             tray,
             tray_says: Cell::new(None),
             runtime,
@@ -107,6 +120,19 @@ impl Services {
     pub fn update_tray(&self, summary: tray::Summary) {
         if let Some(tray) = self.tray.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
             tray::update(tray, self.tray_says.replace(Some(summary.clone())).as_ref(), &summary);
+        }
+    }
+
+    /// Counts a page of the panel, unless that is off.
+    pub fn count(&self, screen: (&'static str, &'static str)) {
+        // In points, as the other apps count it.
+        let display = rune::displays().first().map_or((0, 0), |d| {
+            let points = |n: u32| (f64::from(n) / d.scale).round() as u32;
+            (points(d.size.0), points(d.size.1))
+        });
+        if let Some(request) = self.usage.as_ref().and_then(|u| u.count(&self.http, screen, display)) {
+            // `send` starts the timeout, which needs the runtime around it.
+            self.runtime.spawn(async { request.send().await });
         }
     }
 

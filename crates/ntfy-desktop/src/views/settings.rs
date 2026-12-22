@@ -4,19 +4,23 @@ use rune::{El, col, el};
 use rune_kit::{ButtonVariant, Switch};
 
 use crate::commands::{Command, send};
-use crate::components::{button, page, section, setting};
+use crate::components::{button, note, page, section, setting};
 use crate::state::Ui;
 use crate::theme::Look;
 use crate::updates::View;
 
 pub fn settings(s: &Ui, l: &Look) -> El {
     let supported = s.login_item.is_none_or(|status| status.is_supported());
-    let login = Switch::new(s.login_item.is_some_and(|status| status.is_enabled()))
-        .key("login-item")
-        .label("Launch at login")
-        .hide_label()
-        .on_toggle_tx(send(Command::ToggleLoginItem))
-        .build(&l.k);
+    let switch = |key: &'static str, label: &'static str, on, command| {
+        Switch::new(on)
+            .key(key)
+            .label(label)
+            .hide_label()
+            .on_toggle_tx(send(command))
+            .build(&l.k)
+    };
+    let login_on = s.login_item.is_some_and(|status| status.is_enabled());
+    let login = switch("login-item", "Launch at login", login_on, Command::ToggleLoginItem);
     let detail = if supported {
         "Starts in the menu bar."
     } else {
@@ -27,6 +31,17 @@ pub fn settings(s: &Ui, l: &Look) -> El {
         .child(setting("Launch at login", detail.into(), login, l));
     if let Some(updates) = updates(&s.update, l) {
         general = general.child(updates);
+    }
+    let mut privacy = Vec::new();
+    if let Some(on) = s.usage {
+        let control = switch("usage", "Usage statistics", on, Command::ToggleUsage);
+        let detail = "Which pages of this panel you open.";
+        privacy.push(setting("Usage statistics", detail.into(), control, l));
+    }
+    if let Some(on) = s.error_reports {
+        let control = switch("error-reports", "Error reports", on, Command::ToggleErrorReports);
+        let detail = "Where in the code the app failed.";
+        privacy.push(setting("Error reports", detail.into(), control, l));
     }
     let topics = s.config.topics.iter().map(|topic| {
         let id = topic.id;
@@ -58,6 +73,11 @@ pub fn settings(s: &Ui, l: &Look) -> El {
     }
     if !s.config.servers.is_empty() {
         sections.push(section("Servers", col().w_full().children(servers), l));
+    }
+    if !privacy.is_empty() {
+        let hint = "Anonymous, for the app's developer: never a message, a topic, a server or anything you type.";
+        let privacy = col().w_full().children(privacy).child(note(hint, l).wrap().w_full());
+        sections.push(section("Privacy", privacy, l));
     }
     page(
         "Settings",
