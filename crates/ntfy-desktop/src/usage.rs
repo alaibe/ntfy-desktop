@@ -12,8 +12,8 @@ use uuid::Uuid;
 use crate::state::Page;
 
 const ENDPOINT: &str = "https://stats.laibe.cc/api/send";
-/// The app's website in Umami. While it is empty nothing is counted.
-const WEBSITE: &str = "";
+/// The app's website in Umami.
+const WEBSITE: &str = "b1faaad2-043a-44ad-a920-473072b0bbd2";
 const HOSTNAME: &str = "ntfy-desktop-app.laibe.cc";
 /// 365 days: never more than 12 months, inside the 13 months CNIL lets an audience-measurement tracker live without consent.
 const ID_LIFETIME_SECONDS: u64 = 31_536_000;
@@ -217,7 +217,7 @@ pub struct Usage {
 impl Usage {
     /// None in a build that counts nothing.
     pub fn start(data_dir: &std::path::Path) -> Option<Self> {
-        (crate::is_released() && !WEBSITE.is_empty()).then(|| Self::new(data_dir))
+        crate::is_released().then(|| Self::new(data_dir))
     }
 
     fn new(data_dir: &std::path::Path) -> Self {

@@ -11,9 +11,9 @@ use uuid::Uuid;
 
 use crate::usage::{OS, now_seconds};
 
-/// The app's project in GlitchTip and its public key. While the key is empty nothing is sent.
-const ENDPOINT: &str = "https://errors.laibe.cc/api/0/envelope/";
-const KEY: &str = "";
+/// The app's project in GlitchTip and its public key, which can only send reports.
+const ENDPOINT: &str = "https://errors.laibe.cc/api/7/envelope/";
+const KEY: &str = "7931392f32954ae8a83e32029717321a";
 const APP: &str = "ntfy-desktop";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const TIMEOUT: Duration = Duration::from_secs(5);
@@ -111,7 +111,7 @@ pub struct ErrorReports {
 impl ErrorReports {
     /// Reports panics from now on. None in a build that reports nothing.
     pub fn start(data_dir: &Path) -> Option<Arc<Self>> {
-        if !crate::is_released() || KEY.is_empty() {
+        if !crate::is_released() {
             return None;
         }
         let reports = Arc::new(Self::new(data_dir));

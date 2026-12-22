@@ -37,8 +37,7 @@ read:
 - **Error reports**, to errors.laibe.cc: the file and line where the app failed, its version, and the system's name,
   version and processor type. Never the error's message.
 
-They also ask GitHub for the newest version once a day. Neither statistics nor reports are set up yet, so no build sends
-them today.
+They also ask GitHub for the newest version once a day.
 
 ## Development
 
@@ -78,9 +77,7 @@ moving the patch version first if that tag exists. For another version, set it i
 `Cargo.lock` follows, and push the commit and its tag. The tag starts `release.yml`, which publishes the DMG, the update
 zip and `latest.json` on GitHub, then moves the Homebrew cask. Run by hand, `release.yml` stops at a draft.
 
-Before the first release, set `WEBSITE` in `usage.rs` to the app's Umami website, and `ENDPOINT` and `KEY` in
-`error_reports.rs` to its GlitchTip project: while they are empty, builds send neither and Settings hides both switches.
-Nothing is released at all until the update key exists, so make it last:
+Nothing is released until the update key exists, so make it last:
 
 1. GitHub receives every push and tag from the main repository's push mirror, and the `RELEASES_TOKEN` Actions secret can
    write to `alaibe/ntfy-desktop`: the release waits for its tag there.
