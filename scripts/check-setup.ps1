@@ -16,6 +16,9 @@ $app = Join-Path $root 'ntfy-desktop.exe'
 $data = Join-Path $env:APPDATA 'cc.laibe.ntfy-desktop'
 foreach ($there in $root, $data) { if (Test-Path $there) { throw "$there is there already" } }
 
+# The runner's system account has no Start menu, which setup puts a shortcut in.
+New-Item -ItemType Directory -Force (Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs') | Out-Null
+
 try {
     Run (Resolve-Path $Setup).Path @('--no-launch')
     Get-ChildItem $root | Format-Table Name, Length
