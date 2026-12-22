@@ -6,6 +6,7 @@ use ntfy_core::message::Action;
 use rune::{Key, KeyEvent, TextEdit, Tx};
 use uuid::Uuid;
 
+use crate::feedback::Feedback;
 use crate::state::{FEED_PAGE, Ui};
 
 /// A message is named by its history key.
@@ -49,6 +50,7 @@ pub enum Command {
     ToggleErrorReports,
     CheckForUpdates,
     InstallUpdate,
+    GiveFeedback(Feedback),
 }
 
 impl Ui {
@@ -96,6 +98,7 @@ impl Ui {
             Command::ToggleErrorReports => self.toggle_error_reports(),
             Command::CheckForUpdates => self.check_for_updates(),
             Command::InstallUpdate => self.install_update(),
+            Command::GiveFeedback(kind) => self.give_feedback(kind, tx),
         }
         self.page_shown();
     }

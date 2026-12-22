@@ -226,6 +226,15 @@ fn settings_offer_updates_only_in_builds_that_update() {
 }
 
 #[test]
+fn settings_offer_both_feedback_forms() {
+    let mut h = Harness::new(Ui::demo());
+    h.run(Command::ShowSettings);
+    for key in ["report-problem", "suggest-feature"] {
+        assert!(h.rt.find(key).is_some(), "{key}");
+    }
+}
+
+#[test]
 fn a_new_topic_is_typed_straight_away() {
     let mut h = Harness::new(Ui::demo());
     h.run(Command::NewTopic);

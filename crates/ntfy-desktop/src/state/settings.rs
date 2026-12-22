@@ -1,10 +1,11 @@
-//! What applies to the whole app: snooze, launch at login and updates.
+//! What applies to the whole app: snooze, launch at login, updates and feedback.
 
 use ntfy_core::now;
 use rune::Tx;
 use rune::login_item::{LoginItemStatus, login_item_status, set_login_item};
 
 use super::{HOUR, Page, ServerForm, Ui};
+use crate::feedback::Feedback;
 
 impl Ui {
     pub fn show_settings(&mut self) {
@@ -71,6 +72,10 @@ impl Ui {
         if let Some(updates) = self.services.as_mut().and_then(|s| s.updates.as_mut()) {
             updates.install();
         }
+    }
+
+    pub fn give_feedback(&mut self, kind: Feedback, tx: &mut Tx) {
+        self.open_external(&kind.url(), tx);
     }
 
     pub fn poll_updates(&mut self, tx: &mut Tx) {

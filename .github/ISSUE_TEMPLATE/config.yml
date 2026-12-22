@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Read the guide
+    url: https://ntfy-desktop.laibe.cc/guide
+    about: Topics, notifications, and what to check when none comes.

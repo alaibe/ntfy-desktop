@@ -1,6 +1,6 @@
 name: Release
 
-# A tag v<version> publishes; a run by hand leaves its draft on GitHub for a look. macOS only for now.
+# A tag v<version> publishes; a run by hand leaves its draft on GitHub for a look.
 on:
   push:
     tags: ["v*"]
@@ -131,7 +131,6 @@ jobs:
     timeout-minutes: 90
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
-      BUILD: ${{ needs.prepare.outputs.build }}
     steps:
       # actions/checkout adds a safe.directory to the global git config: a throwaway one, not Anthony's ~/.gitconfig.
       - uses: https://github.com/actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -157,15 +156,13 @@ jobs:
           cargo --version
           xcodebuild -version; gh --version
 
-      # Its bundler and its update signer, at the revision the app is built with.
-      - name: Rune's tools
+      # Its bundler, at the revision the app is built with.
+      - name: Rune's CLI
         run: |
           REV=$(sed -n 's/^rune = .*rev = "\([0-9a-f]*\)".*/\1/p' Cargo.toml)
           [ -n "$REV" ] || { echo "no Rune revision in Cargo.toml" >&2; exit 1; }
           export CARGO_TARGET_DIR="$WORK/tools-target"
           cargo install --locked --root "$WORK/tools" --git https://github.com/anomalyco/rune --rev "$REV" rune-cli
-          cargo install --locked --root "$WORK/tools" --git https://github.com/anomalyco/rune --rev "$REV" \
-            rune-update --features manifest-sign --bin rune-update-sign
 
       - name: Signing keychain
         env:
@@ -209,24 +206,11 @@ jobs:
           xcrun stapler staple "$DMG"
           spctl --assess --type open --context context:primary-signature --verbose "$DMG"
 
-      # Both Macs' keys name the one universal zip.
-      - name: latest.json and SHA256SUMS
-        env:
-          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
-        run: |
-          URL="https://github.com/$RELEASES_REPOSITORY/releases/download/v$VERSION/$(basename "$UPDATE")"
-          "$WORK/tools/bin/rune-update-sign" manifest --app ntfy-desktop --artifact desktop --channel stable \
-            --version "$VERSION" --sequence "$BUILD" --key-env UPDATE_SIGNING_KEY \
-            --target "darwin-aarch64=$UPDATE@$URL" --target "darwin-x86_64=$UPDATE@$URL" -o dist/latest.json
-          cat dist/latest.json
-          (cd dist && shasum -a 256 "$(basename "$DMG")" "$(basename "$UPDATE")" | tee SHA256SUMS)
-
       - name: Attach to the release
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |
-          gh release upload "v$VERSION" "$DMG" "$UPDATE" dist/latest.json dist/SHA256SUMS \
-            --clobber --repo "$RELEASES_REPOSITORY"
+          gh release upload "v$VERSION" "$DMG" "$UPDATE" --clobber --repo "$RELEASES_REPOSITORY"
 
       - name: Remove the signing keychain and the work folder
         if: always()
@@ -234,8 +218,193 @@ jobs:
           [ -n "${KEYCHAIN:-}" ] && security delete-keychain "$KEYCHAIN" || true
           [ -n "${WORK:-}" ] && rm -rf "$WORK" || true
 
+  linux:
+    needs: prepare
+    runs-on: home-linux
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      CARGO_HOME: /cache/cargo
+      CARGO_TARGET_DIR: /cache/target/ntfy-desktop/linux
+    steps:
+      - uses: https://github.com/actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # flock: apt's own lock on the shared cache fails at once instead of waiting.
+      - name: Linux packages and gh
+        run: |
+          # archive.ubuntu.com crawls from the home server and security.ubuntu.com doesn't answer: Ubuntu's French mirror.
+          sudo sed -i -E 's#https?://(archive|security)\.ubuntu\.com/ubuntu#http://fr.archive.ubuntu.com/ubuntu#g' /etc/apt/sources.list /etc/apt/sources.list.d/*.sources 2>/dev/null || true
+          sudo mkdir -p /cache/apt/archives/partial
+          sudo apt-get update
+          sudo flock /cache/apt/lock apt-get install -y --no-install-recommends \
+            -o Dir::Cache::Archives=/cache/apt/archives \
+            build-essential pkg-config cmake clang curl file xz-utils
+          curl -fsSL -o "$RUNNER_TEMP/gh.tar.gz" "https://github.com/cli/cli/releases/download/v$GH_VERSION/gh_${GH_VERSION}_linux_amd64.tar.gz"
+          echo "$GH_SHA256  $RUNNER_TEMP/gh.tar.gz" | sha256sum -c -
+          sudo tar -xzf "$RUNNER_TEMP/gh.tar.gz" -C /usr/local --strip-components=1
+
+      # The image has no rustup; `rustup install` with no toolchain named installs rust-toolchain.toml's.
+      - name: Rust
+        env:
+          CARGO_HOME: ""
+        run: |
+          unset CARGO_HOME
+          if ! command -v rustup > /dev/null; then
+            curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          rustup install --no-self-update
+          cargo --version
+
+      # Kept between releases: cargo builds it again only for another revision.
+      - name: Rune's CLI
+        run: |
+          REV=$(sed -n 's/^rune = .*rev = "\([0-9a-f]*\)".*/\1/p' Cargo.toml)
+          [ -n "$REV" ] || { echo "no Rune revision in Cargo.toml" >&2; exit 1; }
+          cargo install --locked --root /cache/target/ntfy-desktop/tools \
+            --git https://github.com/anomalyco/rune --rev "$REV" rune-cli
+
+      - name: Build and pack
+        run: RUNE=/cache/target/ntfy-desktop/tools/bin/rune scripts/package-linux.sh
+
+      - name: The packages install and say their version
+        run: |
+          want="ntfy-desktop $VERSION (stable)"
+          sudo apt-get install -y --no-install-recommends "./dist/ntfy-desktop_${VERSION}_amd64.deb"
+          [ "$(/usr/bin/ntfy-desktop --version)" = "$want" ]
+          chmod +x dist/*.AppImage
+          [ "$(APPIMAGE_EXTRACT_AND_RUN=1 "dist/ntfy-desktop-$VERSION-linux-x86_64.AppImage" --version)" = "$want" ]
+
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          shopt -s nullglob
+          files=(dist/*.AppImage dist/*.deb dist/*.rpm dist/*.pkg.tar.zst dist/*.tar.gz)
+          [ ${#files[@]} -eq 10 ] || { echo "expected five files for each processor: ${files[*]}" >&2; exit 1; }
+          gh release upload "v$VERSION" "${files[@]}" --clobber --repo "$RELEASES_REPOSITORY"
+
+  windows:
+    needs: prepare
+    runs-on: windows
+    timeout-minutes: 90
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      # Outside the job's folder, which the runner deletes, so crates and Rune's CLI stay between releases.
+      CARGO_TARGET_DIR: C:\runner\target\ntfy-desktop
+    defaults:
+      run:
+        # Git's bash: the runner's own default on Windows is PowerShell.
+        shell: bash
+    steps:
+      - uses: https://github.com/actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Rust
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - name: Rune's CLI
+        run: |
+          REV=$(sed -n 's/^rune = .*rev = "\([0-9a-f]*\)".*/\1/p' Cargo.toml)
+          [ -n "$REV" ] || { echo "no Rune revision in Cargo.toml" >&2; exit 1; }
+          cargo install --locked --root "$CARGO_TARGET_DIR/tools" \
+            --git https://github.com/anomalyco/rune --rev "$REV" rune-cli
+
+      - name: Build and pack
+        run: |
+          rustup target add x86_64-pc-windows-msvc
+          cargo build --release --locked -p ntfy-desktop --target x86_64-pc-windows-msvc
+          "$CARGO_TARGET_DIR/tools/bin/rune" bundle --target x86_64-pc-windows-msvc \
+            --bin-path "$CARGO_TARGET_DIR/x86_64-pc-windows-msvc/release/ntfy-desktop.exe" \
+            --icon assets/icon.ico --publisher "Anthony Laibe" --format win-zip,win-setup
+          ls -l dist
+
+      - name: Setup installs and removes the app
+        shell: powershell
+        run: scripts/check-setup.ps1 "dist\ntfy-desktop-$env:VERSION-windows-x86_64-setup.exe" $env:VERSION
+
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          gh release upload "v$VERSION" "dist/ntfy-desktop-$VERSION-windows-x86_64-setup.exe" \
+            "dist/ntfy-desktop-$VERSION-windows-x86_64.zip" --clobber --repo "$RELEASES_REPOSITORY"
+
+  # The updater's signed list of files, and everyone's checksums.
+  manifest:
+    needs: [prepare, macos, linux, windows]
+    runs-on: home-linux
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      BUILD: ${{ needs.prepare.outputs.build }}
+      GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+    steps:
+      - uses: https://github.com/actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: gh
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/gh.tar.gz" "https://github.com/cli/cli/releases/download/v$GH_VERSION/gh_${GH_VERSION}_linux_amd64.tar.gz"
+          echo "$GH_SHA256  $RUNNER_TEMP/gh.tar.gz" | sha256sum -c -
+          sudo tar -xzf "$RUNNER_TEMP/gh.tar.gz" -C /usr/local --strip-components=1
+
+      # The image has no rustup; `rustup install` with no toolchain named installs rust-toolchain.toml's.
+      - name: Rust
+        run: |
+          if ! command -v rustup > /dev/null; then
+            curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          rustup install --no-self-update
+          cargo --version
+
+      - name: Rune's update signer
+        run: |
+          REV=$(sed -n 's/^rune = .*rev = "\([0-9a-f]*\)".*/\1/p' Cargo.toml)
+          [ -n "$REV" ] || { echo "no Rune revision in Cargo.toml" >&2; exit 1; }
+          CARGO_HOME=/cache/cargo CARGO_TARGET_DIR=/cache/target/ntfy-desktop/signer cargo install --locked \
+            --root "$RUNNER_TEMP/tools" --git https://github.com/anomalyco/rune --rev "$REV" \
+            rune-update --features manifest-sign --bin rune-update-sign
+
+      # Both Macs' keys name the one universal zip.
+      - name: latest.json and SHA256SUMS
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          mkdir files && cd files
+          gh release download "v$VERSION" --repo "$RELEASES_REPOSITORY"
+          rm -f latest.json SHA256SUMS
+          targets=()
+          while read -r key file; do
+            [ -f "$file" ] || { echo "the release has no $file" >&2; exit 1; }
+            targets+=(--target "$key=$file@https://github.com/$RELEASES_REPOSITORY/releases/download/v$VERSION/$file")
+          done <<EOF
+          darwin-aarch64 ntfy-desktop-$VERSION-macos.zip
+          darwin-x86_64 ntfy-desktop-$VERSION-macos.zip
+          windows-x86_64 ntfy-desktop-$VERSION-windows-x86_64.zip
+          linux-x64-appimage ntfy-desktop-$VERSION-linux-x86_64.AppImage
+          linux-x64-deb ntfy-desktop_${VERSION}_amd64.deb
+          linux-x64-rpm ntfy-desktop-$VERSION-1.x86_64.rpm
+          linux-arm64-appimage ntfy-desktop-$VERSION-linux-aarch64.AppImage
+          linux-arm64-deb ntfy-desktop_${VERSION}_arm64.deb
+          linux-arm64-rpm ntfy-desktop-$VERSION-1.aarch64.rpm
+          EOF
+          "$RUNNER_TEMP/tools/bin/rune-update-sign" manifest --app ntfy-desktop --artifact desktop --channel stable \
+            --version "$VERSION" --sequence "$BUILD" --key-env UPDATE_SIGNING_KEY "${targets[@]}" -o ../latest.json
+          sha256sum -- * | tee ../SHA256SUMS
+          cd ..
+          cat latest.json
+          gh release upload "v$VERSION" latest.json SHA256SUMS --clobber --repo "$RELEASES_REPOSITORY"
+
   publish:
-    needs: [prepare, macos]
+    needs: [prepare, manifest]
     # Only a tag's run publishes; a run by hand leaves its draft for a look.
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: home-linux
@@ -257,7 +426,7 @@ jobs:
         run: |
           RELEASE="repos/$RELEASES_REPOSITORY/releases/${{ needs.prepare.outputs.release_id }}"
           count=$(gh api "$RELEASE/assets" --jq length)
-          [ "$count" -eq 4 ] || { echo "expected the DMG, the update zip, latest.json and SHA256SUMS, found $count files" >&2; exit 1; }
+          [ "$count" -eq 16 ] || { echo "expected 2 files for macOS, 10 for Linux, 2 for Windows, latest.json and SHA256SUMS, found $count" >&2; exit 1; }
           gh api -X PATCH "$RELEASE" -F draft=false --silent
 
       # Written whole: a change made in the tap alone is lost at the next release.

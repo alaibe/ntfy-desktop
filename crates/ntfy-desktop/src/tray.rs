@@ -120,7 +120,7 @@ enum Badge {
     Snoozed,
 }
 
-/// White on nothing; macOS takes only the shape and colours it to suit the menu bar.
+/// White on nothing; macOS and Windows take only the shape and colour it to suit the bar.
 fn icon(badge: Badge) -> TrayIcon {
     let svg: &[u8] = match badge {
         Badge::Idle => include_bytes!("../../../assets/tray/idle.svg"),
@@ -128,7 +128,15 @@ fn icon(badge: Badge) -> TrayIcon {
         Badge::Snoozed => include_bytes!("../../../assets/tray/snoozed.svg"),
     };
     let options = rune::SvgRasterOptions::new(36);
-    let (w, h, pixels) = rune::svg_rgba_with_options(svg, &options).expect("the tray icons are valid SVG");
+    let (w, h, mut pixels) = rune::svg_rgba_with_options(svg, &options).expect("the tray icons are valid SVG");
+    if cfg!(target_os = "linux") {
+        // Panels there are light or dark and don't say which: a green that shows on both.
+        for pixel in pixels.as_chunks_mut::<4>().0 {
+            for (channel, green) in pixel.iter_mut().zip([0, 160, 80]) {
+                *channel = (u16::from(*channel) * green / 255) as u8;
+            }
+        }
+    }
     TrayIcon::rgba(w, h, pixels).point_size(18.0, 18.0).template(true)
 }
 

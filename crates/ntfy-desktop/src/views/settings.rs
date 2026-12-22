@@ -5,6 +5,7 @@ use rune_kit::{ButtonVariant, Switch};
 
 use crate::commands::{Command, send};
 use crate::components::{button, note, page, section, setting};
+use crate::feedback::Feedback;
 use crate::state::Ui;
 use crate::theme::Look;
 use crate::updates::View;
@@ -22,7 +23,7 @@ pub fn settings(s: &Ui, l: &Look) -> El {
     let login_on = s.login_item.is_some_and(|status| status.is_enabled());
     let login = switch("login-item", "Launch at login", login_on, Command::ToggleLoginItem);
     let detail = if supported {
-        "Starts in the menu bar."
+        "Starts in the menu bar or system tray."
     } else {
         "Install the app first."
     };
@@ -79,6 +80,15 @@ pub fn settings(s: &Ui, l: &Look) -> El {
         let privacy = col().w_full().children(privacy).child(note(hint, l).wrap().w_full());
         sections.push(section("Privacy", privacy, l));
     }
+    let feedback = [
+        ("report-problem", "Report a problem", Feedback::Problem),
+        ("suggest-feature", "Suggest a feature", Feedback::Feature),
+    ]
+    .map(|(key, title, kind)| {
+        let open = button(key, "Open…", ButtonVariant::Neutral, Command::GiveFeedback(kind), l);
+        setting(title, "A public issue form on GitHub.".into(), open, l)
+    });
+    sections.push(section("Feedback", col().w_full().children(feedback), l));
     page(
         "Settings",
         concat!("ntfy desktop ", env!("CARGO_PKG_VERSION")),

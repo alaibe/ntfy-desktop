@@ -83,3 +83,26 @@ jobs:
 
       - name: Tests
         run: cargo test --workspace --locked
+
+  # Its own code (updates, setup, the executable's icon) compiles nowhere else.
+  windows:
+    runs-on: windows
+    timeout-minutes: 60
+    env:
+      # Outside the job's folder, which the runner deletes, so the crates stay between runs.
+      CARGO_TARGET_DIR: C:\runner\target\ntfy-desktop
+    defaults:
+      run:
+        # Git's bash: the runner's own default on Windows is PowerShell.
+        shell: bash
+    steps:
+      - uses: https://github.com/actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Rust
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - name: Lint
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Tests
+        run: cargo test --workspace --locked

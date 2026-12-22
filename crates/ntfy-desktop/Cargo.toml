@@ -13,11 +13,17 @@ reqwest = "0.13"
 rune = { workspace = true }
 rune-kit = { workspace = true }
 rune-notify = { workspace = true }
-rune-update = { workspace = true }
+rune-update = { workspace = true, features = ["default"] }
 serde_json = "1"
 sha2 = "0.10"
 tokio = { version = "1", features = ["rt-multi-thread", "time"] }
 uuid = { version = "1", features = ["v4"] }
+
+[target.'cfg(windows)'.dependencies]
+rune-update = { workspace = true, features = ["win-install"] }
+
+[build-dependencies]
+rune-update = { workspace = true, features = ["win-resources"] }
 
 [lints]
 workspace = true

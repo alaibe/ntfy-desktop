@@ -3,6 +3,7 @@
 mod commands;
 mod components;
 mod error_reports;
+mod feedback;
 mod icons;
 mod services;
 mod state;
@@ -33,8 +34,12 @@ pub const APP_NAME: &str = "ntfy desktop";
 pub const PANEL: (f32, f32) = (380.0, 560.0);
 
 fn main() {
-    // The updater starts the new version this way to put it in place of the old one, before anything else runs.
-    rune_update::apply::run_if_asked(|| Some(data_dir()));
+    // The updater asks a new version for this line before it trusts it.
+    if std::env::args().nth(1).as_deref() == Some("--version") {
+        println!("ntfy-desktop {} (stable)", env!("CARGO_PKG_VERSION"));
+        return;
+    }
+    updates::apply_if_asked();
     let headless = rune::is_headless();
     rune::set_app_id(APP_ID);
     rune::url_schemes(["ntfy"]);

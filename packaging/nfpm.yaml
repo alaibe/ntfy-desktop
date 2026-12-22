@@ -1,0 +1,38 @@
+# The deb, the rpm and Arch's package, of the tree `rune bundle` lays out. scripts/package-linux.sh sets the variables.
+name: ntfy-desktop
+arch: ${ARCH}
+version: ${VERSION}
+maintainer: Anthony Laibe <alaibe@users.noreply.github.com>
+vendor: Anthony Laibe
+homepage: https://ntfy-desktop.laibe.cc
+license: MIT
+section: net
+description: |
+  Menu-bar client for ntfy
+  Notifications from ntfy.sh or your own ntfy server, in the system tray.
+contents:
+  - src: ${TREE}/usr
+    dst: /usr
+    type: tree
+  - src: LICENSE
+    dst: /usr/share/licenses/ntfy-desktop/LICENSE
+    packager: rpm
+  - src: LICENSE
+    dst: /usr/share/licenses/ntfy-desktop/LICENSE
+    packager: archlinux
+  - src: LICENSE
+    dst: /usr/share/doc/ntfy-desktop/copyright
+    packager: deb
+scripts:
+  postinstall: packaging/refresh.sh
+  postremove: packaging/refresh.sh
+# Rune loads these when it starts, so the executable doesn't name them.
+overrides:
+  deb:
+    depends: [libc6 (>= 2.31), libfontconfig1, libfreetype6, libxkbcommon0, libxkbcommon-x11-0, libx11-6, libxcb1, libwayland-client0, libvulkan1]
+    recommends: [mesa-vulkan-drivers, xdg-utils]
+  rpm:
+    depends: [fontconfig, freetype, libxkbcommon, libxkbcommon-x11, libX11, libxcb, libwayland-client, vulkan-loader]
+    recommends: [mesa-vulkan-drivers, xdg-utils]
+  archlinux:
+    depends: [fontconfig, freetype2, libxkbcommon, libxkbcommon-x11, libx11, libxcb, wayland, vulkan-icd-loader, xdg-utils]

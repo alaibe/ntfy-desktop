@@ -1,0 +1,46 @@
+name: Report a problem
+description: Something in ntfy desktop does not work the way it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Leave out your topics' names, passwords, access tokens, private messages and anything else you would not post openly.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Include any error message as it appeared.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Add a topic on your own server
+        2. Send it a message with a button
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Filled in when you come from Settings › Report a problem.
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform
+      description: The system and its version. On Linux, the desktop too.
+      placeholder: macOS 26.1, Windows 11, Ubuntu 24.04 with GNOME
+    validations:
+      required: true

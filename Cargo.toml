@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/ntfy-core", "crates/ntfy-desktop"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 license = "MIT"
 publish = false
@@ -13,7 +13,7 @@ publish = false
 rune = { git = "https://github.com/anomalyco/rune", rev = "2b197a435bddcf0d6968b157e743dd93c4a41fb9" }
 rune-kit = { git = "https://github.com/anomalyco/rune", rev = "2b197a435bddcf0d6968b157e743dd93c4a41fb9", default-features = false }
 rune-notify = { git = "https://github.com/anomalyco/rune", rev = "2b197a435bddcf0d6968b157e743dd93c4a41fb9" }
-rune-update = { git = "https://github.com/anomalyco/rune", rev = "2b197a435bddcf0d6968b157e743dd93c4a41fb9" }
+rune-update = { git = "https://github.com/anomalyco/rune", rev = "2b197a435bddcf0d6968b157e743dd93c4a41fb9", default-features = false }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
