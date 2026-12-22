@@ -275,7 +275,7 @@ jobs:
             url "https://github.com/alaibe/ntfy-desktop/releases/download/v#{version}/ntfy-desktop-#{version}.dmg"
             name "ntfy desktop"
             desc "Menu-bar client for ntfy"
-            homepage "https://github.com/alaibe/ntfy-desktop"
+            homepage "https://ntfy-desktop.laibe.cc/"
 
             livecheck do
               url :url
