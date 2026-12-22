@@ -20,6 +20,12 @@ pub const SCENES: &[Scene] = &[
     ("add-topic", Ui::new_topic),
     ("topic", |s| s.show_topic(s.config.topics[0].id)),
     ("settings", Ui::show_settings),
+    // With no topics, the page's last sections fit.
+    ("settings-end", |s| {
+        *s = Ui::new(Config::default(), History::default(), None);
+        (s.usage, s.error_reports) = (Some(true), Some(true));
+        s.show_settings();
+    }),
     ("server", |s| s.show_server(s.config.servers[0].id)),
 ];
 
