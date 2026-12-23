@@ -44,6 +44,7 @@ address. A server leaves the list with its last topic, unless it has a sign-in; 
 ```bash
 ntfy-desktop topics                                          # the topics the app has
 ntfy-desktop publish builds "Build finished" --title CI --priority 4 --tags tada
+ntfy-desktop publish builds "Tests failed" --click https://ci.example.com/7  # clicking the message opens the page
 make 2>&1 | tail -n 5 | ntfy-desktop publish ntfy.sh/builds  # the text from a pipe, the server when several have the topic
 ntfy-desktop messages builds --since 2h --unread             # what arrived; --json for scripts
 ntfy-desktop subscribe ntfy.sh/my-topic                      # adds a topic to the app

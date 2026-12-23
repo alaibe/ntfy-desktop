@@ -206,6 +206,7 @@ async fn publishes_with_credentials_but_actions_go_without() {
             title: Some("Déployé ✅".into()),
             priority: Some(4),
             tags: Some("tada,ci".into()),
+            click: Some("https://ci.example.com/7".into()),
         };
         client::publish(&http, &base, "t", message, Some(&login)).await.unwrap();
         let broken = Outgoing {
@@ -222,7 +223,12 @@ async fn publishes_with_credentials_but_actions_go_without() {
         "{}",
         requests[0]
     );
-    for header in ["x-title: déployé ✅", "x-priority: 4", "x-tags: tada,ci"] {
+    for header in [
+        "x-title: déployé ✅",
+        "x-priority: 4",
+        "x-tags: tada,ci",
+        "x-click: https://ci.example.com/7",
+    ] {
         assert!(requests[0].contains(header), "{}", requests[0]);
     }
     assert!(

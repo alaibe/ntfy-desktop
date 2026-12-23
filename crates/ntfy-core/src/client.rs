@@ -121,6 +121,8 @@ pub struct Outgoing {
     /// 1 to 5.
     pub priority: Option<u8>,
     pub tags: Option<String>,
+    /// What clicking the message opens.
+    pub click: Option<String>,
 }
 
 pub async fn publish(
@@ -136,6 +138,7 @@ pub async fn publish(
         ("X-Title", message.title),
         ("X-Priority", priority),
         ("X-Tags", message.tags),
+        ("X-Click", message.click),
     ] {
         if let Some(value) = value {
             // From bytes: ntfy reads UTF-8 here, which reqwest refuses in a string.

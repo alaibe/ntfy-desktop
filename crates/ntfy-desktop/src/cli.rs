@@ -18,6 +18,7 @@ Usage:
       --title <text>
       --priority <1-5>
       --tags <tag,tag>
+      --click <url>                                  What clicking the message opens
   ntfy-desktop messages [options] [topic]            Show what arrived, newest last, without marking it read
       --limit <count>                                20 unless given
       --since <age>                                  Such as 30m, 2h or 7d
@@ -131,7 +132,7 @@ fn split(args: &[String], valued: &[&str], flags: &[&str]) -> Result<Option<Part
 }
 
 fn parse_publish(args: &[String]) -> Result<Request, String> {
-    let Some(Parts { mut words, options }) = split(args, &["--title", "--priority", "--tags"], &[])? else {
+    let Some(Parts { mut words, options }) = split(args, &["--title", "--priority", "--tags", "--click"], &[])? else {
         return Ok(Request::Help);
     };
     let mut message = Outgoing::default();
@@ -139,6 +140,7 @@ fn parse_publish(args: &[String]) -> Result<Request, String> {
         match name.as_str() {
             "--title" => message.title = Some(value),
             "--tags" => message.tags = Some(value),
+            "--click" => message.click = Some(value),
             _ => {
                 let priority = value.parse().ok().filter(|p| (1..=5).contains(p));
                 message.priority = Some(priority.ok_or("--priority goes from 1 to 5")?);
@@ -399,6 +401,7 @@ mod tests {
                 title: Some("CI".into()),
                 priority: Some(4),
                 tags: Some("tada,ci".into()),
+                click: Some("https://ci.example.com/7".into()),
             },
         };
         let args = [
@@ -408,6 +411,8 @@ mod tests {
             "builds",
             "all",
             "--tags=tada,ci",
+            "--click",
+            "https://ci.example.com/7",
             "--priority",
             "4",
             "green",
