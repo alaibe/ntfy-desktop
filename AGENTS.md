@@ -1,22 +1,25 @@
 # ntfy desktop
 
-A menu-bar client for ntfy: one small panel, no main window. Rust, drawn with Rune (`github.com/anomalyco/rune`), which
-is young: read its source at the revision `Cargo.toml` pins rather than its README.
+A menu-bar client for ntfy: one small panel, no main window. Rust, drawn with Rune (`github.com/anomalyco/rune`). Rune
+is young: read its source at the revision `Cargo.toml` pins, not its README.
 
 `crates/ntfy-core` holds the protocol, connections, history and settings, with no UI. `crates/ntfy-desktop/src` is the
-app, and everything the user does goes one way round it:
+app. Everything the user does goes one way round it:
 
 - `commands.rs`: the `Command` enum, one entry per thing the user can do. Buttons, keys and the tray menu send one to
   `Ui::run`, which calls the state. A new action starts here.
 - `state/`: the `Ui` struct and what changes it, one module per subject. Events from the network, timers and
   notifications call it directly.
-- `views/`: one module per page, drawn from the state. `components/`: the pieces they share, which never change the
-  state themselves.
-- `cli.rs`: the commands for a terminal, which run without the UI. They never write the settings or the history, which a
-  running app would overwrite: `subscribe` leaves the app a request file, which `Services::watch_requests` finds.
-- `theme.rs`: colours, type and fonts. `services.rs`: disk, network, credentials and the panel's window. `tray.rs`: the
-  menu-bar item. `updates.rs`: the updater and Windows' setup. `feedback.rs`: the GitHub forms. `usage.rs`
-  and `error_reports.rs`: what the developer is sent.
+- `views/`: one module per page, drawn from the state.
+- `components/`: shared pieces, which never change the state themselves.
+- `cli.rs`: the terminal commands, run without the UI. They never write the settings or the history, which a running app
+  would overwrite. `subscribe` leaves the app a request file, which `Services::watch_requests` finds.
+- `theme.rs`: colours, type and fonts.
+- `services.rs`: disk, network, credentials and the panel's window.
+- `tray.rs`: the menu-bar item.
+- `updates.rs`: the updater and Windows' setup.
+- `feedback.rs`: the GitHub forms.
+- `usage.rs` and `error_reports.rs`: what the developer is sent.
 
 ## Checks
 
@@ -31,8 +34,8 @@ app, and everything the user does goes one way round it:
   git grep -lE '^#!.*(bash|/sh)' | xargs -n 1 bash -n
   ```
 
-- CI lints and tests on Linux and Windows and never opens the app, so the macOS code is checked only on this Mac. A
-  release also installs, starts and removes the app on Windows (`scripts/check-setup.ps1`).
+- CI lints and tests on Linux and Windows and never opens the app, so the macOS code is checked only on this Mac.
+- A release also installs, starts and removes the app on Windows (`scripts/check-setup.ps1`).
 - Look at a UI change: `cargo run -p ntfy-desktop -- --snap <file>.png --scene <scene>` draws one of the
   `SCENES` in `state/demo.rs` without a window. A new page gets a scene, which the tests then draw too.
 - Run the app with `NTFY_DESKTOP_DATA=<folder>`, so it never touches the real profile. macOS shows notifications only
@@ -42,9 +45,9 @@ app, and everything the user does goes one way round it:
 ## Rules
 
 - It is a menu-bar app and stays small: no main window, sidebar, status bar or command palette.
-- It starts with no servers. Topics and messages go only to those the user added; besides them it contacts GitHub for
+- It starts with no servers. Topics and messages go only to those the user added. Besides them it contacts GitHub for
   updates, and stats.laibe.cc and errors.laibe.cc until the user turns those off.
-- Usage statistics name a page and nothing in it; error reports hold a panic's place and never its message. A change to
+- Usage statistics name a page and nothing in it. Error reports hold a panic's place and never its message. A change to
   what either sends also changes the README's Privacy section.
 - `usage-vectors.json` is a byte-for-byte copy of the file Kestrel, Grenier and Statim share: replace it when theirs
   changes, never edit it here.
