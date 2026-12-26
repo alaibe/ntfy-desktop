@@ -1,7 +1,7 @@
 # ntfy desktop
 
 Your [ntfy](https://ntfy.sh) messages as native notifications, on macOS, Windows and Linux. It is for anyone who uses
-ntfy.sh or hosts an ntfy server. Your topics sit in one small panel, under a bell in the menu bar.
+ntfy.sh or hosts an ntfy server. Your topics sit in one small panel, under a bell in the menu bar. Free and open source.
 
 <img src="screenshots/panel.png" width="380" alt="The panel: messages from three topics, two of them unread, one with action buttons">
 
@@ -161,5 +161,5 @@ A release needs three things in place:
 
 ## License
 
-Free and open source, under [MIT](LICENSE). The emoji table, fonts and icons have licences of their own, in
+[MIT](LICENSE). The emoji table, fonts and icons have licences of their own, in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Inspired by [ntfy-macos](https://github.com/cmer/ntfy-macos).
