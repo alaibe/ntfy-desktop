@@ -67,7 +67,7 @@ impl Summary {
     }
 }
 
-/// `before` is what it says now: the system applies every change, even one to the same value.
+/// Skips what `before` already says, as the system would apply it again.
 pub fn update(tray: &Tray, before: Option<&Summary>, now: &Summary) {
     if before == Some(now) {
         return;
@@ -120,7 +120,7 @@ enum Badge {
     Snoozed,
 }
 
-/// White on nothing; macOS and Windows take only the shape and colour it to suit the bar.
+/// White on transparent: macOS and Windows recolour it to suit the bar.
 fn icon(badge: Badge) -> TrayIcon {
     let svg: &[u8] = match badge {
         Badge::Idle => include_bytes!("../../../assets/tray/idle.svg"),

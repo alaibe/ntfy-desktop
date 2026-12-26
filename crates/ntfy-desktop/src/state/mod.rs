@@ -1,5 +1,4 @@
-//! What the panel shows and everything that changes it, split by subject. The user's own actions arrive as commands
-//! (`commands.rs`); the rest is events from the network, the system and timers.
+//! What the panel shows and what changes it. The user's actions come from `commands.rs`; the rest is events.
 
 mod connections;
 mod demo;
@@ -143,7 +142,7 @@ impl Ui {
                 move || (read_secrets(&servers), servers),
                 |s, ((mut secrets, error), servers)| {
                     for id in servers {
-                        // What the user typed meanwhile is newer. One not found is empty, for the server to refuse.
+                        // Keeps a sign-in typed meanwhile. A missing one is empty, for the server to refuse.
                         s.secrets.entry(id).or_insert(secrets.remove(&id).unwrap_or_default());
                     }
                     if let Some(error) = error {

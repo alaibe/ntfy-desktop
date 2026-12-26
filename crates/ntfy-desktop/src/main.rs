@@ -112,7 +112,7 @@ fn main() {
         usage,
         error_reports,
     );
-    // `on_ready` waits for a first window, which a quiet start doesn't open, so begin from the event loop instead.
+    // Not in `on_ready`: it waits for a first window, which a quiet start doesn't open.
     handle.update(|s: &mut Ui, _| s.start());
 
     app.init(move || Ui::new(config, history, Some(services)))

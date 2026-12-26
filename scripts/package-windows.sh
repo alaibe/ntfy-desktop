@@ -1,7 +1,6 @@
 #!/bin/bash
-# Builds the installer and the update zip into dist/. Runs in Git's bash on Windows, with Rust and Rune's CLI (see
-# README.md, Package).
-# RUNE names the CLI when it isn't on PATH.
+# Builds a release's Windows files into dist/, in Git's bash: see README.md, Package.
+# RUNE names Rune's CLI when it isn't on PATH.
 
 set -euo pipefail
 cd "$(dirname "$0")/.."

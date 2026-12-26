@@ -1,10 +1,10 @@
-# Installs the app with its setup, asks it its version, starts it, and removes it again (release.yml).
+# Checks that the setup installs this version of the app, starts it and removes it again (release.yml).
 #   scripts/check-setup.ps1 <setup.exe> <version>
 param([string]$Setup, [string]$Version)
 $ErrorActionPreference = 'Stop'
 
 function Run([string]$File, [string[]]$Arguments) {
-    # Both are windowed programs, which PowerShell doesn't wait for by itself. Without --quiet they say what went wrong.
+    # PowerShell doesn't wait for windowed programs by itself. Without --quiet they say what went wrong.
     $errors = Join-Path $env:RUNNER_TEMP 'ntfy-desktop-setup.log'
     $process = Start-Process -FilePath $File -ArgumentList $Arguments -PassThru -Wait -RedirectStandardError $errors
     Get-Content $errors
@@ -27,7 +27,7 @@ try {
     $said = (& $app --version | Out-String).Trim()
     if ($said -ne "ntfy-desktop $Version (stable)") { throw "--version says '$said'" }
 
-    # Its own folder and not NTFY_DESKTOP_DATA's, which turns updates off. Stats and error reports are off here.
+    # The app's real folder, as NTFY_DESKTOP_DATA turns updates off. These files turn stats and error reports off.
     New-Item -ItemType Directory $data | Out-Null
     foreach ($name in 'usage.json', 'error-reports.json') {
         [IO.File]::WriteAllText((Join-Path $data $name), '{"off":true}')

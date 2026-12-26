@@ -32,8 +32,7 @@ impl Ui {
         }
     }
 
-    /// Closes the panel as a menu does, when something else takes focus. What was typed is kept. Without a tray icon to
-    /// bring it back from, it stays.
+    /// Closes the panel when something else takes focus, as menus do. Without a tray icon to reopen it, it stays.
     pub fn focus_changed(&mut self, focused: bool) {
         let turn = self.tracker.front(focused, Instant::now());
         self.count_when_settled(turn);

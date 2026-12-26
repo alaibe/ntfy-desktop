@@ -1,8 +1,6 @@
 #!/bin/bash
-# Builds the AppImage, deb, rpm, Arch package and tar.gz for x86_64 and arm64 into dist/. Runs on x86_64 Linux with
-# Rust, cmake and Rune's CLI (see README.md, Package).
+# Builds a release's Linux files into dist/: see README.md, Package. RUNE names Rune's CLI when it isn't on PATH.
 #   scripts/package-linux.sh [x86_64|aarch64]...     both without arguments
-# RUNE names the CLI when it isn't on PATH.
 
 set -euo pipefail
 cd "$(dirname "$0")/.."

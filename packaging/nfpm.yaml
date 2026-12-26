@@ -1,4 +1,4 @@
-# The deb, the rpm and Arch's package, of the tree `rune bundle` lays out. scripts/package-linux.sh sets the variables.
+# The deb, rpm and Arch package. scripts/package-linux.sh sets the variables.
 name: ntfy-desktop
 arch: ${ARCH}
 version: ${VERSION}

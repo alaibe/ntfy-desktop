@@ -1,5 +1,4 @@
-//! The look: colours, type and fonts, and Rune's controls drawn in them. The values are the design system's
-//! `tokens/tokens.css` (as of 2026-12-01) with the `phosphor` accent: change them there first.
+//! The design system's `tokens/tokens.css` as of 2026-12-01, with the `phosphor` accent: change values there first.
 
 use rune::{Color, Shadow, TextStyle};
 use rune_kit::{Kit, Radius};
@@ -12,7 +11,6 @@ pub const FONTS: &[&[u8]] = &[
 ];
 pub const FAMILIES: (&str, &str) = ("Inter", "JetBrains Mono");
 
-// The type roles.
 pub const TITLE: TextStyle = TextStyle::new(17.0, 600.0).mono().lh(23.0);
 pub const BOOT: TextStyle = TextStyle::new(20.0, 600.0).mono().lh(24.0).tracking(-0.2);
 pub const LABEL: TextStyle = TextStyle::new(11.0, 500.0).mono().lh(13.0).tracking(1.32);
@@ -114,7 +112,7 @@ impl Tokens {
         (e.button_contrast, e.knob) = (vec![], vec![]);
         e.floating = edge;
         (k.ty.ui, k.ty.ui_medium) = (CONTROL, CONTROL);
-        // Fields hold what people write.
+        // Not mono: fields hold what people write.
         k.ty.ui_compact = ROW;
         (k.ty.small, k.ty.small_medium) = (META, META);
         k.radius = Radius {

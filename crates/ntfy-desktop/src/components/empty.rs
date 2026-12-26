@@ -2,7 +2,7 @@ use rune::{Align, Color, El, col, el, row, text};
 
 use crate::theme::{self, Look};
 
-/// The empty state: the icon's lit point, a boot line, a sentence and at most one action.
+/// What an empty page shows: a glowing dot, a title, a sentence and at most one button.
 pub fn empty(boot: &str, sentence: &str, action: Option<El>, l: &Look) -> El {
     let boot = row()
         .items_center()

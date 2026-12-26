@@ -1,5 +1,4 @@
-//! Updates from the GitHub releases: a check a minute after launch and then every day, a download in the background,
-//! and a restart when the user asks. A deb or rpm opens the new package's download instead.
+//! Updates from the GitHub releases: see README.md, Updates.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -128,8 +127,7 @@ fn quit_requester(handle: AppHandle<Ui>) -> QuitRequester {
     })
 }
 
-/// The updater runs the new version this way to put it in place of the old one, and Windows' setup and uninstaller are
-/// the app too. Neither returns.
+/// Does the work of the updater, or of Windows' setup and uninstaller, when they started the app, then exits.
 pub fn apply_if_asked() {
     // The updater asks a new version for this line before it trusts it.
     if std::env::args().nth(1).as_deref() == Some("--version") {

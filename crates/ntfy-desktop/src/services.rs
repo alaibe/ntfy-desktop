@@ -1,4 +1,4 @@
-//! Everything the UI state reaches outside itself: disk, network, credentials, notifications and the tray.
+//! What the UI state reaches outside itself, such as the disk, the network and the tray.
 
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -188,9 +188,7 @@ impl Services {
 /// A display's position, size and scale.
 type Screen = ((i32, i32), (u32, u32), f64);
 
-/// The panel's top-left corner: centred on the tray icon, on the side with room, inside the icon's display.
-/// None when the icon is on no display, as when a full menu bar hides it: the panel then opens where the system puts it.
-/// Everything is in physical pixels.
+/// The panel's top-left corner in physical pixels. None when a full menu bar hides the icon or it isn't placed yet.
 fn panel_position([x, y, w, h]: [i32; 4], screens: &[Screen]) -> Option<(i32, i32)> {
     let (cx, cy) = (x + w / 2, y + h / 2);
     let holds = |((left, top), (width, height), _): &&Screen| {
@@ -252,7 +250,7 @@ mod tests {
             panel_position([4000, 1040, 24, 40], &screens),
             Some((3822, 1040 - 560 - 8))
         );
-        // On no display, as an icon not placed yet: never there.
+        // An icon on no display, as one not placed yet, gives none.
         assert_eq!(panel_position([4, 2880, 60, 48], &screens[..1]), None);
     }
 }

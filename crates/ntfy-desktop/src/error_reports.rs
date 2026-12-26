@@ -1,5 +1,4 @@
-//! Anonymous error reports: where in the code the app panicked, never the message, sent to GlitchTip in Sentry's
-//! envelope. The event is the one Kestrel, Grenier and Statim send for a panic.
+//! Anonymous error reports: where the app panicked, never the message. Kestrel, Grenier and Statim send the same.
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -28,8 +27,7 @@ const PANIC_THREAD: &str = "error-report";
 /// A panic's file, line and column.
 type Place = (String, u32, u32);
 
-/// `tokio-1.52.0/src/task.rs` of `/Users/someone/.cargo/registry/src/index/tokio-1.52.0/src/task.rs`: no folder of the
-/// Mac or runner that built the app.
+/// Such as `tokio-1.52.0/src/task.rs`, without the folders before it: they belong to the computer that built the app.
 fn source_file(path: &str) -> String {
     let path = path.replace('\\', "/");
     let start = match path.rfind("/src/") {
@@ -102,7 +100,7 @@ fn envelope(event: &Value) -> String {
 }
 
 pub struct ErrorReports {
-    /// There once reports are turned off.
+    /// Exists while reports are off.
     off_file: PathBuf,
     /// The same panic goes once a launch, and at most `MAX_REPORTS` go in all.
     sent: Mutex<HashSet<Place>>,
@@ -170,7 +168,7 @@ impl ErrorReports {
                     post(ENDPOINT, body);
                 }
             });
-            // One on the main thread ends the app, and would take its report along.
+            // A panic on the main thread ends the app: wait for its report.
             if sender.is_ok() && std::thread::current().id() == main {
                 let _ = wait.recv_timeout(LAST_WORDS);
             }

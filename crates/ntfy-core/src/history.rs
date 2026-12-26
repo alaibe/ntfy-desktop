@@ -26,8 +26,7 @@ fn key(server_id: Uuid, message_id: &str) -> String {
     format!("{server_id}-{message_id}")
 }
 
-/// How far a server's stream has been read: the newest message time and the ids at that second. Kept apart from the
-/// items, so deleting messages doesn't make the server's cache replay them.
+/// A server's newest message time, and the ids at that second. Kept so that deleted messages don't come back.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 struct Seen {
     time: i64,
@@ -100,8 +99,7 @@ impl History {
         self.items.get(index)
     }
 
-    /// When to resume a server's stream from: the newest message seen, else its first subscription, so nothing sent
-    /// while offline is lost. `since` is inclusive; duplicates are dropped by key.
+    /// Where a stream resumes, so nothing sent while offline is lost. The last message comes twice: `receive` drops it.
     pub fn resume_time(&self, config: &Config, server_id: Uuid) -> Option<i64> {
         let subscribed = || config.topics_of(server_id).map(|t| t.subscribed_at).min();
         self.seen.get(&server_id).map(|s| s.time).or_else(subscribed)

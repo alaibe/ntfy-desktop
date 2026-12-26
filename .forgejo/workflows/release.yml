@@ -15,7 +15,7 @@ env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: 0
   RELEASES_REPOSITORY: alaibe/ntfy-desktop
-  # gh talks to GitHub, not to the Forgejo the job runs for; the home runner's image has no gh of its own.
+  # gh talks to GitHub, not to this job's Forgejo. The home runner's image has no gh of its own.
   GH_HOST: github.com
   GH_VERSION: 2.104.0
   GH_SHA256: 98cb101ad87dbbd3f6b2f2bfcbd43197ccd07643140121d8a9cfaa91eadbc24e
@@ -67,7 +67,7 @@ jobs:
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: |
-          # The fixed bytes make the 32-byte seed the private key file openssl reads.
+          # These bytes turn the 32-byte seed into the private key file openssl reads.
           public=$({ printf '\x30\x2e\x02\x01\x00\x30\x05\x06\x03\x2b\x65\x70\x04\x22\x04\x20'; printf '%s' "$UPDATE_SIGNING_KEY" | base64 -d; } |
             openssl pkey -inform DER -pubout -outform DER | tail -c 32 | base64)
           carried=$(tr -d '[:space:]' < crates/ntfy-desktop/update-key.pub)
@@ -132,7 +132,7 @@ jobs:
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
     steps:
-      # actions/checkout adds a safe.directory to the global git config: a throwaway one, not Anthony's ~/.gitconfig.
+      # A throwaway git config: actions/checkout would write to Anthony's own ~/.gitconfig.
       - uses: https://github.com/actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         env:
           GIT_CONFIG_GLOBAL: ${{ runner.temp }}/gitconfig
@@ -146,7 +146,7 @@ jobs:
             [ -n "${!name}" ] || { echo "The $name secret is not set." >&2; exit 1; }
           done
 
-      # `rustup install` with no toolchain named installs rust-toolchain.toml's.
+      # `rustup install` alone takes the version in rust-toolchain.toml.
       - name: The Mac's tools
         run: |
           WORK=$(mktemp -d)
@@ -245,7 +245,7 @@ jobs:
           echo "$GH_SHA256  $RUNNER_TEMP/gh.tar.gz" | sha256sum -c -
           sudo tar -xzf "$RUNNER_TEMP/gh.tar.gz" -C /usr/local --strip-components=1
 
-      # The image has no rustup; `rustup install` with no toolchain named installs rust-toolchain.toml's.
+      # The image has no rustup. `rustup install` alone takes the version in rust-toolchain.toml.
       - name: Rust
         env:
           CARGO_HOME: ""
@@ -346,7 +346,7 @@ jobs:
           echo "$GH_SHA256  $RUNNER_TEMP/gh.tar.gz" | sha256sum -c -
           sudo tar -xzf "$RUNNER_TEMP/gh.tar.gz" -C /usr/local --strip-components=1
 
-      # The image has no rustup; `rustup install` with no toolchain named installs rust-toolchain.toml's.
+      # The image has no rustup. `rustup install` alone takes the version in rust-toolchain.toml.
       - name: Rust
         run: |
           if ! command -v rustup > /dev/null; then
@@ -364,7 +364,7 @@ jobs:
             --root "$RUNNER_TEMP/tools" --git https://github.com/anomalyco/rune --rev "$REV" \
             rune-update --features manifest-sign --bin rune-update-sign
 
-      # Both Macs' keys name the one universal zip.
+      # Both Mac processors get the one universal zip.
       - name: latest.json and SHA256SUMS
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
@@ -396,7 +396,6 @@ jobs:
 
   publish:
     needs: [prepare, manifest]
-    # Only a tag's run publishes; a run by hand leaves its draft for a look.
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: home-linux
     timeout-minutes: 10

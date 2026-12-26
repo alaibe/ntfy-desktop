@@ -111,7 +111,7 @@ impl Ui {
         self.show_feed(None);
     }
 
-    /// After topics went away.
+    /// Cleans up after removed topics.
     pub(super) fn forget(&mut self, topics: &[Uuid]) {
         if self.services.is_some() {
             for topic in topics {

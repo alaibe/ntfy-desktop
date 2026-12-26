@@ -1,4 +1,4 @@
-//! What a page is laid out with.
+//! A page's header, sections and rows.
 
 use rune::{El, ScrollSpec, col, row, text};
 

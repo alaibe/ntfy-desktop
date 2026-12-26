@@ -38,7 +38,7 @@ jobs:
             -o Dir::Cache::Archives=/cache/apt/archives \
             build-essential pkg-config cmake clang curl
 
-      # The image has no rustup; `rustup install` with no toolchain named installs rust-toolchain.toml's.
+      # The image has no rustup. `rustup install` alone takes the version in rust-toolchain.toml.
       - name: Rust
         run: |
           if ! command -v rustup > /dev/null; then
@@ -84,7 +84,7 @@ jobs:
       - name: Tests
         run: cargo test --workspace --locked
 
-  # Its own code (updates, setup, the executable's icon) compiles nowhere else.
+  # Windows' own code (updates, setup, the icon) compiles nowhere else.
   windows:
     runs-on: windows
     timeout-minutes: 60

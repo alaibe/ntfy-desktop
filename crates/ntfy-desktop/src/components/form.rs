@@ -1,4 +1,4 @@
-//! Fields and how a form went.
+//! A form's fields and its result.
 
 use rune::{El, TextEdit, row, text};
 use rune_kit::TextInput;
@@ -23,7 +23,7 @@ pub fn input(
         .on_submit(send(submit))
 }
 
-/// How something went, in words; a failure starts with its tag.
+/// A result in words. A failure starts with a tag.
 pub fn outcome(result: &Result<String, String>, l: &Look) -> El {
     let (line, color) = match result {
         Ok(line) => (line, l.t.muted),

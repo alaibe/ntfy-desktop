@@ -1,7 +1,6 @@
 #!/bin/bash
-# Builds the universal app, its DMG and its update zip into dist/. Needs Rune's CLI (see README.md, Package).
-#   scripts/package-macos.sh [identity] [keychain]     without an identity the app is signed ad hoc
-# RUNE names the CLI when it isn't on PATH; BUILD is the build number, the commit count by default.
+# Builds a release's macOS files into dist/: see README.md, Package. RUNE names Rune's CLI when it isn't on PATH.
+#   [BUILD=<number>] scripts/package-macos.sh [identity] [keychain]     without an identity the app is signed ad hoc
 
 set -euo pipefail
 cd "$(dirname "$0")/.."

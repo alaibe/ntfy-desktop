@@ -1,6 +1,5 @@
 #!/bin/sh
-# Makes icon.icns, icon.ico and icon.png from ntfy-desktop.svg and -flat.svg. Needs rsvg-convert, python3 and macOS's
-# iconutil.
+# Makes the app's icons from ntfy-desktop.svg and -flat.svg. Needs rsvg-convert, python3 and macOS's iconutil.
 set -eu
 cd "$(dirname "$0")"
 set_dir=$(mktemp -d)/icon.iconset

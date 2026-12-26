@@ -2,7 +2,7 @@
 
 use url::Url;
 
-/// Accepts `ntfy.sh`, `https://ntfy.sh/`, `http://10.0.0.5:8080` and so on, without a trailing slash.
+/// Turns `ntfy.sh`, `https://ntfy.sh/` and the like into a full URL without a trailing slash.
 pub fn normalize_base_url(input: &str) -> Option<String> {
     let text = input.trim().trim_end_matches('/');
     // A bare scheme such as "https://" would otherwise become a host called "https".
@@ -44,8 +44,7 @@ pub fn random_topic_name() -> String {
     format!("desktop-{}", &uuid::Uuid::new_v4().simple().to_string()[..16])
 }
 
-/// `ntfy://ntfy.sh/mytopic` to (`https://ntfy.sh`, `mytopic`). `?secure=false` selects plain HTTP, as in the
-/// Android app's links.
+/// Reads `ntfy://server/topic` links. `?secure=false` means plain HTTP, as in the Android app's links.
 pub fn parse_subscribe_url(link: &str) -> Option<(String, String)> {
     let url = Url::parse(link).ok().filter(|u| u.scheme() == "ntfy")?;
     let topic = url.path().trim_matches('/').to_owned();

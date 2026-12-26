@@ -1,5 +1,4 @@
-//! ntfy shows tags that match an emoji short code as emoji in front of the title. This is the commonly used part of
-//! its table, taken from ntfy-macos (MIT, see THIRD_PARTY_NOTICES.md).
+//! The most used of the tags ntfy shows as emoji, taken from ntfy-macos (MIT, see THIRD_PARTY_NOTICES.md).
 
 /// Tags that mark a failure. They make a message an alert even at normal priority.
 pub fn is_alert_tag(tag: &str) -> bool {

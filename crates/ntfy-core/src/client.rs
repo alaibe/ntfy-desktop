@@ -150,8 +150,7 @@ pub async fn publish(
     check(authorized(request, login).send().await?).await.map(drop)
 }
 
-/// Runs an `http` action button. Never sends the server's credentials: the action can point anywhere and carries
-/// its own headers.
+/// Runs an `http` action button. Never sends the server's sign-in, as the message can point it anywhere.
 pub async fn perform(client: &Client, action: &Action) -> Result<(), Error> {
     let url = action.url.as_deref().ok_or(Error::InvalidAction)?;
     let method = action.method.as_deref().unwrap_or("POST").to_uppercase();

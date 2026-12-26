@@ -1,5 +1,4 @@
-//! Anonymous usage statistics: which page of the panel is open, counted by Umami. The ids, the file and the payload are
-//! those of Kestrel, Grenier and Statim, which `usage-vectors.json` holds all four to.
+//! Counts the pages opened, anonymously, in Umami. `usage-vectors.json` keeps the format the same as three other apps'.
 
 use std::io::ErrorKind;
 use std::path::PathBuf;
@@ -15,7 +14,7 @@ const ENDPOINT: &str = "https://stats.laibe.cc/api/send";
 /// The app's website in Umami.
 const WEBSITE: &str = "b1faaad2-043a-44ad-a920-473072b0bbd2";
 const HOSTNAME: &str = "ntfy-desktop-app.laibe.cc";
-/// 365 days: never more than 12 months, inside the 13 months CNIL lets an audience-measurement tracker live without consent.
+/// 365 days: France's privacy authority, the CNIL, allows a statistics id 13 months without consent.
 const ID_LIFETIME_SECONDS: u64 = 31_536_000;
 const TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_BROWSER: usize = 20;
@@ -39,7 +38,7 @@ fn screen(page: Page) -> Screen {
     }
 }
 
-/// When a page is counted: once it has stayed in front for [`SETTLE`], never twice in a row, and again after [`AWAY`].
+/// Counts a page once it has stayed for [`SETTLE`], and again only after another page or [`AWAY`].
 pub struct Tracker {
     shown: Screen,
     sent: Option<Screen>,
@@ -57,7 +56,7 @@ impl Tracker {
         }
     }
 
-    /// The turn to call [`Self::settled`] with after [`SETTLE`], if the page may count.
+    /// What to pass to [`Self::settled`] after [`SETTLE`], if the page may count.
     pub fn show(&mut self, page: Page) -> Option<u64> {
         let shown = screen(page);
         if shown == self.shown {
@@ -95,8 +94,7 @@ impl Tracker {
     }
 }
 
-/// A plain browser's, the same in every version: Umami hashes it into the session, and drops as a bot one that names
-/// the app.
+/// A plain browser's: Umami takes one with the app's name for a bot. Never changed, as sessions depend on it.
 fn user_agent(os: &str) -> &'static str {
     match os {
         "macOS" => {
@@ -117,7 +115,7 @@ pub const OS: &str = if cfg!(target_os = "macos") {
     "Linux"
 };
 
-/// What the file holds. Missing is on with no id yet; damaged counts as off.
+/// What the file holds. No file means on, with no id yet. A damaged one means off.
 #[derive(Debug, PartialEq, Eq)]
 enum Stored {
     Missing,
@@ -154,8 +152,7 @@ fn needs_new_id(made: u64, now: u64) -> bool {
     made > now || now - made >= ID_LIFETIME_SECONDS
 }
 
-/// The UTC month of a moment in Unix seconds, as YYYY-MM: Umami's own salt turns over at the same instant. Howard
-/// Hinnant's civil_from_days.
+/// The UTC month of `now`, in Unix seconds: Umami's own salt changes with it. From Howard Hinnant's civil_from_days.
 fn month(now: u64) -> String {
     let z = (now / 86_400) as i64 + 719_468;
     let era = z.div_euclid(146_097);

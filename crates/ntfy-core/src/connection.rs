@@ -68,8 +68,7 @@ impl Connections {
         }
     }
 
-    /// Starts, restarts or stops connections so they match `desired`. `since` is where a new one resumes from; none
-    /// means only new messages.
+    /// Makes the connections match `desired`. A new one resumes from `since`, or gets only new messages without it.
     pub fn update(&mut self, desired: HashMap<Uuid, Subscription>, since: impl Fn(Uuid) -> Option<i64>) {
         self.running.retain(|id, running| {
             let keep = desired.get(id) == Some(&running.subscription);

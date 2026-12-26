@@ -12,7 +12,7 @@ pub fn note(content: impl Into<String>, l: &Look) -> El {
     text(content.into()).font(theme::TEXT).color(l.t.muted)
 }
 
-/// The label role: a few words in uppercase mono.
+/// A few words in uppercase mono.
 pub fn label(content: &str, l: &Look) -> El {
     text(content.to_uppercase()).font(theme::LABEL).color(l.t.muted)
 }
@@ -36,7 +36,7 @@ pub fn dot(color: Color) -> El {
     el().size(6.0, 6.0).radius(3.0).fill(color)
 }
 
-/// A dot for what is alive.
+/// A glowing dot, for unread messages and live connections.
 pub fn lit(l: &Look) -> El {
     dot(l.t.accent).shadow(0.0, 6.0, l.t.accent)
 }
