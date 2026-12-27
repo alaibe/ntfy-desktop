@@ -40,7 +40,7 @@ app. Everything the user does goes one way round it:
   `SCENES` in `state/demo.rs` without a window. A new page gets a scene, which the tests then draw too.
 - Run the app with `NTFY_DESKTOP_DATA=<folder>`, so it never touches the real profile. macOS shows notifications only
   from an app bundle: see the README's Package section.
-- The nightly ships main every morning, so every commit on main passes these.
+- The nightly ships main every morning when the app has changed, so every commit on main passes these.
 
 ## Rules
 

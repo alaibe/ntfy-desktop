@@ -91,16 +91,16 @@ read:
 
 - **Usage statistics**, to stats.laibe.cc: which of the panel's pages you open ("Feed", "Topic", never its name), the
   display's size, the app's version and the system's name, under a random id that changes every month.
-- **Error reports**, to errors.laibe.cc: the file and line where the app failed, its version, and the system's name,
-  version and processor type. Never the error's message.
+- **Error reports**, to errors.laibe.cc: the file, line and column where the app failed, its version, and the system's
+  name, version and processor type. Never the error's message.
 
 They also ask GitHub for the newest version once a day. The feedback buttons open a GitHub form in your browser, with the
 app's version and the system's name in its address.
 
 ## Development
 
-Written in Rust with [Rune](https://github.com/anomalyco/rune). Rust is the only requirement: `rust-toolchain.toml`
-names the version.
+Written in Rust with [Rune](https://github.com/anomalyco/rune). `rust-toolchain.toml` names the version of Rust. Linux
+also needs a C toolchain, `cmake`, `clang` and `pkg-config`.
 
 ```bash
 NTFY_DESKTOP_DATA=/tmp/ntfy-dev cargo run -p ntfy-desktop    # the app, on a profile of its own
@@ -129,7 +129,7 @@ The app lands in `dist/`, signed ad hoc. These scripts make a release's files:
 ### Updates
 
 The app looks at the newest GitHub release a minute after launch and then every day. It downloads a new version in the
-background and installs it when you choose "Restart to update" in the tray menu or Settings.
+background and installs it when you choose "Restart to update" in the tray menu or "Restart" in Settings.
 
 An update must be signed with the key whose public half is `crates/ntfy-desktop/update-key.pub`, and on macOS by the
 same Apple team. While that file is empty, the app never checks.
@@ -151,10 +151,12 @@ tag.
 The tag starts `release.yml`. It publishes the files for each system, `SHA256SUMS` and `latest.json` (the updater's
 list) on GitHub, then moves the Homebrew cask. Run by hand, it stops at a draft.
 
-A release needs three things in place:
+A release needs these in place:
 
 - the main repository's push mirror, which sends GitHub every push and tag: the release waits for its tag there
 - the `RELEASES_TOKEN` Actions secret, which can write to `alaibe/ntfy-desktop`
+- the `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD` and `APPLE_SIGNING_IDENTITY` Actions secrets, which sign the Mac
+  app
 - the `UPDATE_SIGNING_KEY` Actions secret, the private half of `crates/ntfy-desktop/update-key.pub`. Keep a copy of it:
   without it, installed apps can't be updated. `rune-update-sign keygen --out <file>` (from Rune's `rune-update`, feature
   `manifest-sign`) made the pair.
