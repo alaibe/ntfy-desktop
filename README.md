@@ -45,6 +45,11 @@ The [guide](https://ntfy-desktop.laibe.cc/guide) covers the rest.
 
 Click the bell, then `+` to add a topic. The page suggests `https://ntfy.sh`, the public server, and takes any other.
 
+With several topics, pick one to see only its messages. The buttons at the top mute it, mark its messages read or delete
+them. Under "All", the last two apply to every topic. Deleting can't be undone.
+
+To mute a topic for only 1 or 8 hours, open it in Settings.
+
 A server without a sign-in goes away with its last topic. Remove the others in Settings.
 
 - `N` adds a topic.

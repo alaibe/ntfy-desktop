@@ -26,6 +26,7 @@ pub enum Command {
     OpenMessage(String),
     RunAction(String, Action),
     DeleteMessage(String),
+    DeleteAll(Option<Uuid>),
     Publish,
 
     NewTopic,
@@ -36,6 +37,7 @@ pub enum Command {
     SetMinPriority(Uuid, u8),
     /// An index into `MUTE_CHOICES`.
     Mute(Uuid, usize),
+    ToggleMute(Uuid),
     Unsubscribe(Uuid),
 
     ShowServer(Uuid),
@@ -72,6 +74,7 @@ impl Ui {
             Command::OpenMessage(key) => self.open_message(&key, tx),
             Command::RunAction(key, action) => self.run_action(&key, &action, tx),
             Command::DeleteMessage(key) => self.delete_message(&key),
+            Command::DeleteAll(topic) => self.delete_all(topic),
             Command::Publish => self.publish(),
 
             Command::NewTopic => self.new_topic(),
@@ -81,6 +84,7 @@ impl Ui {
             Command::RenameTopic(id) => self.rename_topic(id),
             Command::SetMinPriority(id, priority) => self.edit_topic(id, |t| t.min_priority = priority),
             Command::Mute(id, choice) => self.mute(id, choice),
+            Command::ToggleMute(id) => self.toggle_mute(id),
             Command::Unsubscribe(id) => self.unsubscribe(id),
 
             Command::ShowServer(id) => self.show_server(id),

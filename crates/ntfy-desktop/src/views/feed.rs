@@ -1,11 +1,13 @@
 use ntfy_core::config::Topic;
 use ntfy_core::connection::Status;
+use ntfy_core::now;
 use rune::{El, col, row, text};
 use rune_kit::ButtonVariant;
 
 use crate::commands::Command;
 use crate::components::{
-    button, composer, dot, empty, header, icon_button, lit, message, rule, scroller, status_tag, topic_chips,
+    button, composer, dot, empty, header, icon_button, icon_toggle, lit, message, rule, scroller, status_tag,
+    topic_chips,
 };
 use crate::icons;
 use crate::state::Ui;
@@ -13,43 +15,9 @@ use crate::theme::{self, Look};
 
 pub fn feed(s: &Ui, l: &Look) -> El {
     let topic = s.filter.and_then(|id| s.config.topic(id));
-    let mut actions = Vec::new();
-    if s.history.unread(s.filter) > 0 {
-        actions.push(icon_button(
-            "mark-read",
-            &icons::CHECK_CHECK,
-            "Mark all read",
-            Command::MarkAllRead(s.filter),
-            l,
-        ));
-    }
-    if !s.config.topics.is_empty() {
-        let (help, color) = if s.is_snoozed() {
-            ("Resume", l.t.accent)
-        } else {
-            ("Snooze 1 h", l.t.muted)
-        };
-        let snooze = icon_button("snooze", &icons::BELL_OFF, help, Command::ToggleSnooze, l);
-        actions.push(snooze.color(color));
-    }
-    actions.push(icon_button(
-        "add-topic",
-        &icons::PLUS,
-        "Add topic",
-        Command::NewTopic,
-        l,
-    ));
-    actions.push(icon_button(
-        "settings",
-        &icons::SLIDERS,
-        "Settings",
-        Command::ShowSettings,
-        l,
-    ));
-
     if s.config.topics.is_empty() {
         return col()
-            .child(header(None, "ntfy", None, actions, l))
+            .child(header(None, "ntfy", None, actions(s, l), l))
             .child(rule(l))
             .child(empty(
                 "no topics yet",
@@ -65,18 +33,13 @@ pub fn feed(s: &Ui, l: &Look) -> El {
             ));
     }
     let title = topic.map_or("ntfy", Topic::title);
-    let mut page = col().child(header(None, title, Some(connection(s, l)), actions, l));
+    let mut page = col().child(header(None, title, Some(connection(s, l)), actions(s, l), l));
     if s.config.topics.len() > 1 {
         page = page.child(topic_chips(s, l));
     }
     page = page.child(rule(l));
 
-    let matching = || {
-        s.history
-            .items()
-            .iter()
-            .filter(|i| s.filter.is_none_or(|id| id == i.topic_id))
-    };
+    let matching = || s.history.items().iter().filter(|i| i.is_in(s.filter));
     if matching().next().is_none() {
         page = page.child(empty("all quiet", "New messages land here.", None, l));
     } else {
@@ -90,10 +53,51 @@ pub fn feed(s: &Ui, l: &Look) -> El {
         }
         page = page.child(list);
     }
-    if s.publish_topic().is_some() {
+    if s.feed_topic().is_some() {
         page = page.child(rule(l)).child(composer(s, l));
     }
     page
+}
+
+/// The header's buttons.
+fn actions(s: &Ui, l: &Look) -> Vec<El> {
+    let mut actions = Vec::new();
+    if s.history.unread(s.filter) > 0 {
+        let read = Command::MarkAllRead(s.filter);
+        actions.push(icon_button("mark-read", &icons::CHECK_CHECK, "Mark all read", read, l));
+    }
+    if s.history.items().iter().any(|i| i.is_in(s.filter)) {
+        let delete = Command::DeleteAll(s.filter);
+        actions.push(icon_button(
+            "delete-all",
+            &icons::TRASH,
+            "Delete all messages",
+            delete,
+            l,
+        ));
+    }
+    if let Some(topic) = s.feed_topic() {
+        let muted = topic.is_muted(now());
+        let help = if muted { "Unmute topic" } else { "Mute topic" };
+        let mute = Command::ToggleMute(topic.id);
+        actions.push(icon_toggle("mute", &icons::VOLUME_X, help, muted, mute, l));
+    }
+    if !s.config.topics.is_empty() {
+        let snoozed = s.is_snoozed();
+        let help = if snoozed { "Resume" } else { "Snooze 1 h" };
+        let snooze = Command::ToggleSnooze;
+        actions.push(icon_toggle("snooze", &icons::BELL_OFF, help, snoozed, snooze, l));
+    }
+    actions.push(icon_button(
+        "add-topic",
+        &icons::PLUS,
+        "Add topic",
+        Command::NewTopic,
+        l,
+    ));
+    let settings = Command::ShowSettings;
+    actions.push(icon_button("settings", &icons::SLIDERS, "Settings", settings, l));
+    actions
 }
 
 /// The connections the feed depends on, worst first.
@@ -114,6 +118,9 @@ fn connection(s: &Ui, l: &Look) -> El {
             }
             Some(Status::Connecting) | None => (lead, label) = (dot(l.t.subtle), "Connecting".to_owned()),
         }
+    }
+    if s.feed_topic().is_some_and(|t| t.is_muted(now())) {
+        label.push_str(" · muted");
     }
     if s.is_snoozed() {
         label.push_str(" · snoozed");

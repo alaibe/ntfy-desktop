@@ -95,44 +95,37 @@ impl Ui {
 
     pub fn mark_read(&mut self, key: &str) {
         if self.history.mark_read(key) {
-            self.remove_notifications(&[key]);
-            self.history_changed();
+            self.messages_handled(&[key]);
         }
     }
 
     pub fn mark_all_read(&mut self, topic: Option<Uuid>) {
         let keys = self.history.mark_all_read(topic);
-        if !keys.is_empty() {
-            self.remove_notifications(&keys.iter().map(String::as_str).collect::<Vec<_>>());
-            self.history_changed();
-        }
+        self.messages_handled(&keys);
     }
 
     pub fn delete_message(&mut self, key: &str) {
         self.history.delete(key);
-        self.remove_notifications(&[key]);
-        self.history_changed();
+        self.messages_handled(&[key]);
     }
 
-    pub(super) fn remove_notifications(&self, keys: &[&str]) {
+    pub fn delete_all(&mut self, topic: Option<Uuid>) {
+        let keys = self.history.delete_all(topic);
+        self.messages_handled(&keys);
+    }
+
+    /// After messages were read or deleted: takes their notifications away and saves.
+    fn messages_handled(&mut self, keys: &[impl AsRef<str>]) {
         if self.services.is_some() {
-            rune_notify::remove(keys);
+            rune_notify::remove(&keys.iter().map(AsRef::as_ref).collect::<Vec<_>>());
         }
-    }
-
-    /// The topic the composer writes to: the one the feed shows, or the only one.
-    pub fn publish_topic(&self) -> Option<&Topic> {
-        match (self.filter, self.config.topics.as_slice()) {
-            (Some(id), _) => self.config.topic(id),
-            (None, [only]) => Some(only),
-            _ => None,
-        }
+        self.history_changed();
     }
 
     /// Publishes the draft.
     pub fn publish(&mut self) {
         let text = self.draft.text.trim().to_owned();
-        let Some(topic) = self.publish_topic() else { return };
+        let Some(topic) = self.feed_topic() else { return };
         let Some(server) = self.config.server(topic.server_id).filter(|_| !text.is_empty()) else {
             return;
         };

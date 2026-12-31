@@ -103,6 +103,23 @@ fn reading_filtering_and_unsubscribing() {
 }
 
 #[test]
+fn deleting_all_keeps_to_the_topic_shown() {
+    let mut h = Harness::new(Ui::demo());
+    let deploys = h.rt.state.config.topics[0].id;
+    let others = h.rt.state.history.items().iter().filter(|i| i.topic_id != deploys);
+    let others = others.count();
+    h.click(&format!("topic-{deploys}"));
+    h.click("delete-all");
+    let left = h.rt.state.history.items();
+    assert!(left.iter().all(|i| i.topic_id != deploys));
+    assert_eq!(left.len(), others);
+    assert!(h.rt.try_click("delete-all").is_err(), "nothing left to delete here");
+    h.click("all");
+    h.click("delete-all");
+    assert!(h.rt.state.history.items().is_empty());
+}
+
+#[test]
 fn messages_arrive_once_and_only_for_known_topics() {
     let mut h = Harness::new(Ui::demo());
     let server = h.rt.state.config.topics[0].server_id;
@@ -175,10 +192,18 @@ fn unsafe_links_are_not_opened() {
 fn muting_and_snoozing() {
     let mut h = Harness::new(Ui::demo());
     let id = h.rt.state.config.topics[0].id;
+    let muted = |h: &Harness| mute_choice(h.rt.state.config.topic(id).unwrap(), ntfy_core::now());
+    h.run(Command::ShowTopic(id));
     for choice in 0..4 {
-        h.run(Command::Mute(id, choice));
-        let s = &h.rt.state;
-        assert_eq!(mute_choice(s.config.topic(id).unwrap(), ntfy_core::now()), choice);
+        h.click(&format!("mute/segment{choice}"));
+        assert_eq!(muted(&h), choice);
+    }
+    h.run(Command::ShowFeed(None));
+    assert!(h.rt.find("mute").is_none(), "with several topics, one must be picked");
+    h.click(&format!("topic-{id}"));
+    for choice in [0, 3] {
+        h.click("mute");
+        assert_eq!(muted(&h), choice);
     }
     h.click("snooze");
     assert!(h.rt.state.is_snoozed());
@@ -224,16 +249,20 @@ fn the_feed_shows_topics_and_messages() {
 }
 
 #[test]
-fn a_single_topic_can_be_published_to_unfiltered() {
+fn a_single_topic_needs_no_picking() {
     let mut ui = Ui::demo();
     let only = ui.config.topics[2].id;
-    assert!(ui.publish_topic().is_none(), "with several, one must be picked");
+    assert!(ui.feed_topic().is_none(), "with several, one must be picked");
     ui.config.topics.drain(..2);
     let mut h = Harness::new(ui);
-    assert_eq!(h.rt.state.publish_topic().map(|t| t.id), Some(only));
+    assert_eq!(h.rt.state.feed_topic().map(|t| t.id), Some(only));
     h.edit(|s| s.draft = TextEdit::new("hello"));
     h.click("publish");
     assert!(h.rt.state.draft.text.is_empty(), "sent");
+    let muted = |h: &Harness| h.rt.state.config.topics[0].is_muted(ntfy_core::now());
+    assert!(!muted(&h));
+    h.click("mute");
+    assert!(muted(&h));
 }
 
 #[test]

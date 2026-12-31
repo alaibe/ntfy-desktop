@@ -2,6 +2,7 @@
 
 use std::time::{Duration, Instant};
 
+use ntfy_core::config::Topic;
 use rune::{TextEdit, Tx};
 use uuid::Uuid;
 
@@ -49,6 +50,15 @@ impl Ui {
         self.page = Page::Feed;
         self.filter = topic;
         self.shown = FEED_PAGE;
+    }
+
+    /// The topic the feed is about: the one picked, or the only one.
+    pub fn feed_topic(&self) -> Option<&Topic> {
+        match (self.filter, self.config.topics.as_slice()) {
+            (Some(id), _) => self.config.topic(id),
+            (None, [only]) => Some(only),
+            _ => None,
+        }
     }
 
     /// Counts the page now shown, for the usage statistics, once it has stayed.

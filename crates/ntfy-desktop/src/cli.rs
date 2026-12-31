@@ -262,9 +262,7 @@ fn select<'a>(config: &Config, history: &'a History, filter: &Filter, now: i64) 
         None => None,
     };
     let items = history.items().iter().filter(|i| {
-        topic.is_none_or(|id| id == i.topic_id)
-            && filter.since.is_none_or(|since| i.message.time >= now - since)
-            && !(filter.unread && i.read)
+        i.is_in(topic) && filter.since.is_none_or(|since| i.message.time >= now - since) && !(filter.unread && i.read)
     });
     let mut items = items.take(filter.limit).collect::<Vec<_>>();
     items.reverse();

@@ -20,6 +20,11 @@ impl Item {
     pub fn key(&self) -> String {
         key(self.server_id, &self.message.id)
     }
+
+    /// `None` is every topic.
+    pub fn is_in(&self, topic_id: Option<Uuid>) -> bool {
+        topic_id.is_none_or(|t| t == self.topic_id)
+    }
 }
 
 fn key(server_id: Uuid, message_id: &str) -> String {
@@ -106,10 +111,7 @@ impl History {
     }
 
     pub fn unread(&self, topic_id: Option<Uuid>) -> usize {
-        self.items
-            .iter()
-            .filter(|i| !i.read && topic_id.is_none_or(|t| t == i.topic_id))
-            .count()
+        self.items.iter().filter(|i| !i.read && i.is_in(topic_id)).count()
     }
 
     pub fn has_unread_alert(&self) -> bool {
@@ -127,10 +129,7 @@ impl History {
 
     /// Returns the keys that were unread.
     pub fn mark_all_read(&mut self, topic_id: Option<Uuid>) -> Vec<String> {
-        let unread = self
-            .items
-            .iter_mut()
-            .filter(|i| !i.read && topic_id.is_none_or(|t| t == i.topic_id));
+        let unread = self.items.iter_mut().filter(|i| !i.read && i.is_in(topic_id));
         unread
             .map(|i| {
                 i.read = true;
@@ -141,6 +140,12 @@ impl History {
 
     pub fn delete(&mut self, key: &str) {
         self.items.retain(|i| i.key() != key);
+    }
+
+    /// Returns the keys that were unread: only those can still have a notification.
+    pub fn delete_all(&mut self, topic_id: Option<Uuid>) -> Vec<String> {
+        let deleted = self.items.extract_if(.., |i| i.is_in(topic_id));
+        deleted.filter(|i| !i.read).map(|i| i.key()).collect()
     }
 
     /// Drops the messages of topics that are gone.
@@ -232,13 +237,17 @@ mod tests {
         let mut h = History::default();
         h.receive(&c, server, message("a", 200));
         h.receive(&c, server, message("b", 200));
-        for key in h.items().iter().map(Item::key).collect::<Vec<_>>() {
-            h.delete(&key);
-        }
+        h.receive(&c, server, message("d", 200));
+        let keys = h.items().iter().map(Item::key).collect::<Vec<_>>();
+        h.delete(&keys[0]);
+        h.mark_read(&keys[1]);
+        assert_eq!(h.delete_all(None), keys[2..], "only the unread one");
+        assert!(h.items().is_empty());
         let mut h: History = serde_json::from_str(&serde_json::to_string(&h).unwrap()).unwrap();
         assert_eq!(h.resume_time(&c, server), Some(200));
         assert!(h.receive(&c, server, message("a", 200)).is_none());
         assert!(h.receive(&c, server, message("b", 200)).is_none());
+        assert!(h.receive(&c, server, message("d", 200)).is_none());
         assert!(h.receive(&c, server, message("c", 200)).is_some());
     }
 }

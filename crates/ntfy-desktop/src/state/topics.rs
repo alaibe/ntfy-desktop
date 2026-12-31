@@ -105,6 +105,10 @@ impl Ui {
         self.edit_topic(id, |t| t.muted_until = until);
     }
 
+    pub fn toggle_mute(&mut self, id: Uuid) {
+        self.edit_topic(id, |t| t.muted_until = (!t.is_muted(now())).then_some(FOREVER));
+    }
+
     pub fn unsubscribe(&mut self, id: Uuid) {
         self.config.unsubscribe(id);
         self.forget(&[id]);

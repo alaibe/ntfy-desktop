@@ -9,7 +9,7 @@ mod marks;
 mod message;
 mod topic_chips;
 
-pub use buttons::{button, icon_button};
+pub use buttons::{button, icon_button, icon_toggle};
 pub use composer::composer;
 pub use empty::empty;
 pub use form::{input, outcome};
